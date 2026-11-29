@@ -283,7 +283,7 @@ export function AbonnesView({
             </div>
           </div>
           <p className="text-xs text-[#14232B]/75">
-            Sur la borne, l&apos;abonné saisit d&apos;abord le <strong>N° de carte ({createdCardInfo.numCarte})</strong>, puis le <strong>code secret à 4 chiffres</strong>.
+            Sur la borne, l&apos;abonné peut saisir directement son <strong>code secret à 4 chiffres</strong> (ou son N° de carte).
           </p>
         </div>
       )}

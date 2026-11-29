@@ -298,7 +298,24 @@ export function BorneKiosk({
     const res = await verifierCarteAbonneAction(val);
     setBusy(false);
 
-    if (res.status === "VALIDE") {
+    if (res.status === "PIN_DIRECT") {
+      setAbonneNumCarte(res.numCarte);
+      setAbonnePrenom(res.prenom);
+      setPin("");
+      setPinError(null);
+      if (res.dejaEnCours && res.activeLocation) {
+        setActiveRentalK4(
+          res.activeLocation as {
+            num_serie: string;
+            date_heure_debut: string;
+            stations?: { nom?: string } | null;
+          }
+        );
+        setScreen("K4");
+      } else {
+        setScreen("K5");
+      }
+    } else if (res.status === "VALIDE") {
       setAbonneNumCarte(res.numCarte);
       setAbonnePrenom(res.prenom);
       setPinAttempts(res.tentativesRestantes);
@@ -765,10 +782,10 @@ export function BorneKiosk({
               <CreditCard className="h-12 w-12 text-[#0E5A6B]" />
             </div>
             <h2 className="mt-6 text-3xl font-bold">
-              Passez votre carte devant le lecteur
+              Identifiez-vous
             </h2>
             <p className="mt-2 text-lg text-[#14232B]/75">
-              Saisissez d&apos;abord votre <strong>numéro de carte d&apos;adhésion</strong> (ex. 1), puis votre code secret à l&apos;écran suivant.
+              Saisissez directement votre <strong>code secret à 4 chiffres</strong> (ou votre numéro de carte).
             </p>
 
             {cardError && (
@@ -778,24 +795,29 @@ export function BorneKiosk({
               </div>
             )}
 
-            <div className="mt-6 flex gap-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!busy && cardInput.trim()) void handleCheckCard();
+              }}
+              className="mt-6 flex gap-3"
+            >
               <input
                 type="text"
                 inputMode="numeric"
                 value={cardInput}
                 onChange={(e) => setCardInput(e.target.value)}
-                placeholder="N° de carte (ex. 1)"
+                placeholder="Code secret (4 chiffres) ou N° de carte"
                 className="flex-1 rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-4 py-4 font-mono-sfax text-2xl"
               />
               <button
-                type="button"
+                type="submit"
                 disabled={busy || !cardInput.trim()}
-                onClick={() => handleCheckCard()}
                 className="btn-sfax-primary min-h-[64px] px-7 text-xl"
               >
-                {busy ? "Lecture..." : "Lire"}
+                {busy ? "Vérification..." : "Valider"}
               </button>
-            </div>
+            </form>
           </div>
         )}
 

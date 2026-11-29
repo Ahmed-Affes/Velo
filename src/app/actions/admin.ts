@@ -1342,6 +1342,33 @@ export async function deleteCamionAction(immatriculation: string) {
   return { ok: true };
 }
 
+async function generateUniqueCardPin(
+  supabase: ReturnType<typeof getSupabaseAdmin>
+): Promise<{ pin: string; codeSecretHash: string }> {
+  const { data: existingCards } = await supabase
+    .from("cartes_adhesion")
+    .select("code_secret_hash")
+    .eq("active", true);
+
+  const hashes = (existingCards ?? []).map((c) =>
+    String(c.code_secret_hash).replace(/^\$2y\$/, "$2b$")
+  );
+
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const candidate = String(Math.floor(1000 + Math.random() * 9000));
+    const matches = await Promise.all(
+      hashes.map((h) => bcrypt.compare(candidate, h))
+    );
+    if (!matches.some(Boolean)) {
+      const codeSecretHash = await bcrypt.hash(candidate, 10);
+      return { pin: candidate, codeSecretHash };
+    }
+  }
+
+  const fallback = String(Math.floor(1000 + Math.random() * 9000));
+  return { pin: fallback, codeSecretHash: await bcrypt.hash(fallback, 10) };
+}
+
 export async function createAbonneAction(input: {
   nom: string;
   prenom: string;
@@ -1386,8 +1413,7 @@ export async function createAbonneAction(input: {
 
   if (uErr || !user) return { ok: false, error: uErr?.message ?? "Erreur" };
 
-  const pin = String(Math.floor(1000 + Math.random() * 9000));
-  const codeSecretHash = await bcrypt.hash(pin, 10);
+  const { pin, codeSecretHash } = await generateUniqueCardPin(supabase);
 
   const { data: carte, error: cErr } = await supabase
     .from("cartes_adhesion")
@@ -1470,8 +1496,7 @@ export async function gererCarteAdhesionAction(
     });
     return { ok: true };
   }
-  const pin = String(Math.floor(1000 + Math.random() * 9000));
-  const codeSecretHash = await bcrypt.hash(pin, 10);
+  const { pin, codeSecretHash } = await generateUniqueCardPin(supabase);
   await supabase
     .from("cartes_adhesion")
     .update({ code_secret_hash: codeSecretHash, bloquee: false, tentatives_erronees: 0 })

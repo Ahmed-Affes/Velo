@@ -44,22 +44,50 @@ export async function getBorneBootstrapAction(stationId?: number) {
 }
 
 export async function verifierCarteAbonneAction(numCarteRaw: string) {
-  const numCarte = Number.parseInt(numCarteRaw.trim(), 10);
+  const trimmed = numCarteRaw.trim();
+  const numCarte = Number.parseInt(trimmed, 10);
   if (!Number.isFinite(numCarte) || numCarte <= 0) {
-    return { status: "INCONNUE" as const, message: "Carte non reconnue." };
+    return {
+      status: "INCONNUE" as const,
+      message: "Code secret ou carte non reconnu(e).",
+    };
   }
 
   const supabase = getSupabaseAdmin();
-  const { data: carte } = await supabase
+  const { data: carteByNum } = await supabase
     .from("cartes_adhesion")
     .select("*, utilisateurs(id_utilisateur, prenom, nom)")
     .eq("num_carte", numCarte)
     .maybeSingle();
 
+  let carte = carteByNum;
+  let matchedByPin = false;
+
+  // If no card matched by card number and input is a 4-digit code, match directly by secret PIN
+  if (!carte && /^[0-9]{4}$/.test(trimmed)) {
+    const { data: allCards } = await supabase
+      .from("cartes_adhesion")
+      .select("*, utilisateurs(id_utilisateur, prenom, nom)")
+      .order("created_at", { ascending: false });
+
+    for (const c of allCards ?? []) {
+      const normalizedHash = String(c.code_secret_hash).replace(
+        /^\$2y\$/,
+        "$2b$"
+      );
+      if (await bcrypt.compare(trimmed, normalizedHash)) {
+        carte = c;
+        matchedByPin = true;
+        break;
+      }
+    }
+  }
+
   if (!carte) {
     return {
       status: "INCONNUE" as const,
-      message: "Carte non reconnue. Veuillez contacter l'agence CycloSfaxcity.",
+      message:
+        "Code secret ou carte non reconnu(e). Veuillez contacter l'agence CycloSfaxcity.",
     };
   }
 
@@ -89,6 +117,30 @@ export async function verifierCarteAbonneAction(numCarteRaw: string) {
   const user = Array.isArray(carte.utilisateurs)
     ? carte.utilisateurs[0]
     : carte.utilisateurs;
+
+  if (matchedByPin) {
+    await supabase
+      .from("cartes_adhesion")
+      .update({ tentatives_erronees: 0 })
+      .eq("num_carte", carte.num_carte);
+
+    const { data: activeLoc } = await supabase
+      .from("locations")
+      .select(
+        "id_location, num_serie, date_heure_debut, stations!locations_id_station_depart_fkey(nom), velos(couleur, couleur_hex, types_velo(libelle))"
+      )
+      .eq("id_utilisateur", carte.id_utilisateur)
+      .is("date_heure_fin", null)
+      .maybeSingle();
+
+    return {
+      status: "PIN_DIRECT" as const,
+      numCarte: carte.num_carte,
+      prenom: user?.prenom ?? "Abonné",
+      dejaEnCours: Boolean(activeLoc),
+      activeLocation: activeLoc ?? null,
+    };
+  }
 
   return {
     status: "VALIDE" as const,
