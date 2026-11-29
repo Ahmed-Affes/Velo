@@ -1119,24 +1119,54 @@ export function TechnicienApp({
                     const rec = data.reclamations.find(
                       (r) => r.id_reclamation === rep.id_reclamation
                     );
+                    const velo = data.velos.find(
+                      (v) => v.num_serie === rec?.num_serie
+                    );
                     const isEditing =
                       activeRep?.id_reparation === rep.id_reparation;
+                    const outcomeLabel =
+                      rep.statut !== "TERMINEE"
+                        ? rep.pieces_manquantes
+                          ? "Pièces manquantes"
+                          : rep.statut
+                        : velo?.etat === "EN_PANNE"
+                        ? "Irréparable · À réformer"
+                        : velo?.etat === "REFORME"
+                        ? "Réformé"
+                        : "Réparé · En service";
+                    const outcomeClass =
+                      rep.statut !== "TERMINEE"
+                        ? rep.pieces_manquantes
+                          ? "border-[#B8740B] bg-[#F0A42B]/25 text-[#7A4B00]"
+                          : "border-[#14232B] bg-[#F6F1E7]"
+                        : velo?.etat === "EN_PANNE"
+                        ? "border-[#C8553D] bg-[#C8553D] text-white"
+                        : velo?.etat === "REFORME"
+                        ? "border-[#14232B] bg-[#14232B] text-[#FFFDF8]"
+                        : "border-[#5E7B3A] bg-[#5E7B3A] text-white";
                     return (
                       <div
                         key={rep.id_reparation}
                         className="card-sfax space-y-3 p-5"
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-mono-sfax text-lg font-bold">
                             {rec?.num_serie ?? `Rép #${rep.id_reparation}`}
                           </span>
-                          <span className="rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-0.5 font-mono-sfax text-xs font-semibold">
-                            {rep.statut}
+                          <span
+                            className={`rounded border px-2.5 py-0.5 font-mono-sfax text-xs font-semibold ${outcomeClass}`}
+                          >
+                            {outcomeLabel}
                           </span>
                         </div>
                         <p className="text-base text-[#14232B]/80">
                           {rec?.diagnostic}
                         </p>
+                        {rep.compte_rendu && (
+                          <p className="rounded bg-[#F6F1E7] p-2.5 text-sm">
+                            {rep.compte_rendu}
+                          </p>
+                        )}
                         <p className="font-mono-sfax text-xs text-[#0E5A6B]">
                           Planifiée : {formatDate(rep.date_planifiee)}
                         </p>

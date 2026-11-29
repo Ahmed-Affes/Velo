@@ -433,6 +433,7 @@ export async function cloturerReparationAction(input: {
     await supabase
       .from("reparations")
       .update({
+        statut: "EN_COURS",
         pieces_manquantes: true,
         compte_rendu: input.compteRendu.trim(),
       })
@@ -454,6 +455,7 @@ export async function cloturerReparationAction(input: {
     .from("reparations")
     .update({
       statut: "TERMINEE",
+      pieces_manquantes: false,
       date_realisation: new Date().toISOString().slice(0, 10),
       compte_rendu: input.compteRendu.trim(),
     })

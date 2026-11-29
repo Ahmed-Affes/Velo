@@ -875,7 +875,11 @@ export async function rouvrirReparationAction(idReparation: number) {
 
   await supabase
     .from("reparations")
-    .update({ statut: "PLANIFIEE", date_realisation: null })
+    .update({
+      statut: "PLANIFIEE",
+      pieces_manquantes: false,
+      date_realisation: null,
+    })
     .eq("id_reparation", idReparation);
 
   const numSerie = (rep.reclamations as { num_serie?: string } | null)?.num_serie;
@@ -892,6 +896,37 @@ export async function rouvrirReparationAction(idReparation: number) {
     kind: "REPARATION_ROUVERTE",
     title: `Réparation #${idReparation} rouverte`,
     message: numSerie ? `Vélo ${numSerie} à reprendre.` : "Intervention rouverte.",
+    route: "T4",
+  });
+  return { ok: true };
+}
+
+export async function marquerPiecesDisponiblesAction(idReparation: number) {
+  await requireRole(["RESPONSABLE"]);
+  const supabase = getSupabaseAdmin();
+  const { data: rep } = await supabase
+    .from("reparations")
+    .select("*, reclamations(num_serie)")
+    .eq("id_reparation", idReparation)
+    .single();
+  if (!rep) return { ok: false, error: "Réparation introuvable." };
+
+  const { error } = await supabase
+    .from("reparations")
+    .update({ pieces_manquantes: false })
+    .eq("id_reparation", idReparation);
+  if (error) return { ok: false, error: error.message };
+
+  const numSerie = (rep.reclamations as { num_serie?: string } | null)?.num_serie;
+  await broadcastVelosfEvent({
+    audience: "TECHNICIEN",
+    targetMatricule: rep.matricule_technicien,
+    severity: "info",
+    kind: "SYSTEM_SYNC",
+    title: `Pièces disponibles — Réparation #${idReparation}`,
+    message: numSerie
+      ? `Les pièces pour ${numSerie} sont disponibles. Vous pouvez reprendre la réparation.`
+      : "Les pièces sont disponibles.",
     route: "T4",
   });
   return { ok: true };

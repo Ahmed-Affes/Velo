@@ -547,6 +547,11 @@ export function AdminShell({
               reparations={data.reparations}
               reclamations={data.reclamations}
               personnel={data.personnel}
+              velos={data.velos}
+              onSelectBike={(serial) => {
+                setSelectedBikeSerial(serial);
+                setRoute("R4");
+              }}
               onRefresh={refresh}
             />
           )}

@@ -35,6 +35,8 @@ import {
 import {
   planifierReparationAction,
   rouvrirReparationAction,
+  marquerPiecesDisponiblesAction,
+  reformerVeloAction,
   createItineraireEtMissionAction,
   updateOrdreMissionAction,
   deleteOrdreMissionAction,
@@ -293,18 +295,33 @@ export function ReparationsView({
   reparations,
   reclamations,
   personnel,
+  velos,
+  onSelectBike,
   onRefresh,
 }: {
   reparations: Reparation[];
   reclamations: Reclamation[];
   personnel: Personnel[];
+  velos: Velo[];
+  onSelectBike: (numSerie: string) => void;
   onRefresh: () => Promise<void>;
 }) {
   const cols = ["PLANIFIEE", "EN_COURS", "TERMINEE"] as const;
+  const [err, setErr] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [reformeTarget, setReformeTarget] = useState<{
+    numSerie: string;
+    detail: string;
+  } | null>(null);
 
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold">Suivi des réparations</h2>
+      {err && (
+        <div className="rounded border border-[#C8553D] bg-[#C8553D]/12 p-3 text-sm text-[#9B3925]">
+          {err}
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-3">
         {cols.map((col) => {
           const items = reparations.filter((r) => r.statut === col);
@@ -325,20 +342,78 @@ export function ReparationsView({
                 const tech = personnel.find(
                   (p) => p.matricule === rep.matricule_technicien
                 );
+                const velo = velos.find((v) => v.num_serie === rec?.num_serie);
+                const isLatestForBike = !rec?.num_serie
+                  ? true
+                  : !reparations.some((other) => {
+                      if (other.id_reparation <= rep.id_reparation) return false;
+                      const otherRec = reclamations.find(
+                        (x) => x.id_reclamation === other.id_reclamation
+                      );
+                      return otherRec?.num_serie === rec.num_serie;
+                    });
                 const overdue =
                   rep.statut !== "TERMINEE" &&
                   rep.date_planifiee < new Date().toISOString().slice(0, 10);
+                const isIrreparablePending =
+                  rep.statut === "TERMINEE" &&
+                  isLatestForBike &&
+                  velo?.etat === "EN_PANNE";
+                const isReformed =
+                  rep.statut === "TERMINEE" &&
+                  isLatestForBike &&
+                  velo?.etat === "REFORME";
+                const isFixed =
+                  rep.statut === "TERMINEE" &&
+                  isLatestForBike &&
+                  (velo?.etat === "DISPONIBLE" || velo?.etat === "LOUE");
+
                 return (
-                  <div key={rep.id_reparation} className="card-sfax space-y-2 p-4">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono-sfax text-base font-bold">
+                  <div
+                    key={rep.id_reparation}
+                    className={`card-sfax space-y-2 p-4 ${
+                      rep.pieces_manquantes && rep.statut !== "TERMINEE"
+                        ? "border-[#F0A42B]"
+                        : isIrreparablePending
+                        ? "border-[#C8553D]"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => rec?.num_serie && onSelectBike(rec.num_serie)}
+                        className="font-mono-sfax text-base font-bold underline-offset-2 hover:underline"
+                      >
                         {rec?.num_serie}
-                      </span>
-                      {overdue && (
-                        <span className="rounded bg-[#C8553D] px-2 py-0.5 font-mono-sfax text-xs text-white">
-                          Retard
-                        </span>
-                      )}
+                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {rep.pieces_manquantes && rep.statut !== "TERMINEE" && (
+                          <span className="rounded border border-[#B8740B] bg-[#F0A42B]/25 px-2 py-0.5 font-mono-sfax text-xs font-semibold text-[#7A4B00]">
+                            Pièces manquantes
+                          </span>
+                        )}
+                        {overdue && (
+                          <span className="rounded bg-[#C8553D] px-2 py-0.5 font-mono-sfax text-xs text-white">
+                            Retard
+                          </span>
+                        )}
+                        {isFixed && (
+                          <span className="rounded bg-[#5E7B3A] px-2 py-0.5 font-mono-sfax text-xs font-semibold text-white">
+                            Réparé · En service
+                          </span>
+                        )}
+                        {isIrreparablePending && (
+                          <span className="rounded bg-[#C8553D] px-2 py-0.5 font-mono-sfax text-xs font-semibold text-white">
+                            Irréparable · À réformer
+                          </span>
+                        )}
+                        {isReformed && (
+                          <span className="rounded bg-[#14232B] px-2 py-0.5 font-mono-sfax text-xs font-semibold text-[#FFFDF8]">
+                            Réformé
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <p className="text-sm text-[#14232B]/75">
                       {tech?.prenom} {tech?.nom} · {formatDate(rep.date_planifiee)}
@@ -348,17 +423,75 @@ export function ReparationsView({
                         {rep.compte_rendu}
                       </p>
                     )}
-                    {rep.statut === "TERMINEE" && (
+
+                    {rep.pieces_manquantes && rep.statut !== "TERMINEE" && (
                       <button
                         type="button"
+                        disabled={busyId === rep.id_reparation}
                         onClick={async () => {
-                          await rouvrirReparationAction(rep.id_reparation);
-                          await onRefresh();
+                          setErr(null);
+                          setBusyId(rep.id_reparation);
+                          const r = await marquerPiecesDisponiblesAction(
+                            rep.id_reparation
+                          );
+                          setBusyId(null);
+                          if (!r.ok && r.error) setErr(r.error);
+                          else await onRefresh();
                         }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#C8553D] underline"
+                        className="btn-sfax-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Rouvrir
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#5E7B3A]" />
+                        Pièces reçues (débloquer)
                       </button>
+                    )}
+
+                    {rep.statut === "TERMINEE" && (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        {isIrreparablePending && velo && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReformeTarget({
+                                numSerie: velo.num_serie,
+                                detail:
+                                  rep.compte_rendu ??
+                                  "Déclaré irréparable en atelier",
+                              })
+                            }
+                            className="rounded-[6px] border border-[#14232B] bg-[#C8553D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#A9422D]"
+                          >
+                            Réformer (Irréparable)
+                          </button>
+                        )}
+                        {rec?.num_serie && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectBike(rec.num_serie)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E5A6B] underline"
+                          >
+                            <Eye className="h-3.5 w-3.5" /> Fiche vélo
+                          </button>
+                        )}
+                        {isLatestForBike && !isReformed && (
+                          <button
+                            type="button"
+                            disabled={busyId === rep.id_reparation}
+                            onClick={async () => {
+                              setErr(null);
+                              setBusyId(rep.id_reparation);
+                              const r = await rouvrirReparationAction(
+                                rep.id_reparation
+                              );
+                              setBusyId(null);
+                              if (!r.ok && r.error) setErr(r.error);
+                              else await onRefresh();
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#C8553D] underline"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Rouvrir
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -368,6 +501,34 @@ export function ReparationsView({
           );
         })}
       </div>
+
+      <ConfirmModal
+        open={Boolean(reformeTarget)}
+        title="Réformer le vélo irréparable"
+        objectName={reformeTarget?.numSerie ?? ""}
+        description="Le vélo sera définitivement retiré du parc actif (état REFORME, motif IRREPARABLE) et détaché de sa station."
+        confirmLabel="Confirmer la réforme"
+        loading={busyId === -1}
+        onClose={() => setReformeTarget(null)}
+        onConfirm={async () => {
+          if (!reformeTarget) return;
+          setErr(null);
+          setBusyId(-1);
+          const r = await reformerVeloAction({
+            numSerie: reformeTarget.numSerie,
+            motif: "IRREPARABLE",
+            detail: reformeTarget.detail,
+            dateReforme: new Date().toISOString().slice(0, 10),
+          });
+          setBusyId(null);
+          if (!r.ok && r.error) {
+            setErr(r.error);
+          } else {
+            setReformeTarget(null);
+            await onRefresh();
+          }
+        }}
+      />
     </div>
   );
 }
