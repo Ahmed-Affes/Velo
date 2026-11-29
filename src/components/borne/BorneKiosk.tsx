@@ -30,8 +30,7 @@ import {
 } from "@/lib/format";
 import {
   getBorneBootstrapAction,
-  verifierCarteAbonneAction,
-  verifierCodeSecretAction,
+  verifierCodeSecretDirectAction,
   demarrerLocationAbonneAction,
   signalerVeloMauvaisEtatBorneAction,
   verifierCinOccasionnelAction,
@@ -41,7 +40,6 @@ import {
 
 type Screen =
   | "K1"
-  | "K2"
   | "K3"
   | "K4"
   | "K5"
@@ -95,13 +93,11 @@ export function BorneKiosk({
   const isLecteurPanne = Boolean(activeStation?.lecteur_en_panne);
   const isHorsService = Boolean(activeStation?.borne_hors_service);
 
-  // K2 & K3 Abonné state
-  const [cardInput, setCardInput] = useState("");
+  // K3 Abonné state (PIN-only)
   const [cardError, setCardError] = useState<string | null>(null);
   const [abonneNumCarte, setAbonneNumCarte] = useState<number | null>(null);
   const [abonnePrenom, setAbonnePrenom] = useState<string>("");
   const [pin, setPin] = useState("");
-  const [pinAttempts, setPinAttempts] = useState(3);
   const [pinError, setPinError] = useState<string | null>(null);
   const [pinShake, setPinShake] = useState(false);
   const [randomKeypad, setRandomKeypad] = useState(false);
@@ -172,12 +168,10 @@ export function BorneKiosk({
 
   const resetToHome = useCallback(async () => {
     setScreen("K1");
-    setCardInput("");
     setCardError(null);
     setAbonneNumCarte(null);
     setAbonnePrenom("");
     setPin("");
-    setPinAttempts(3);
     setPinError(null);
     setActiveRentalK4(null);
     setConfirmBike(null);
@@ -260,7 +254,7 @@ export function BorneKiosk({
         setScreen("K1");
       } else if (
         fresh.activeStation.lecteur_en_panne &&
-        (screen === "K2" || screen === "K3")
+        screen === "K3"
       ) {
         setScreen("K1");
       }
@@ -291,62 +285,24 @@ export function BorneKiosk({
     setScreen("K1");
   }
 
-  async function handleCheckCard(rawNum?: string) {
-    const val = rawNum ?? cardInput;
-    setBusy(true);
-    setCardError(null);
-    const res = await verifierCarteAbonneAction(val);
-    setBusy(false);
-
-    if (res.status === "PIN_DIRECT") {
-      setAbonneNumCarte(res.numCarte);
-      setAbonnePrenom(res.prenom);
-      setPin("");
-      setPinError(null);
-      if (res.dejaEnCours && res.activeLocation) {
-        setActiveRentalK4(
-          res.activeLocation as {
-            num_serie: string;
-            date_heure_debut: string;
-            stations?: { nom?: string } | null;
-          }
-        );
-        setScreen("K4");
-      } else {
-        setScreen("K5");
-      }
-    } else if (res.status === "VALIDE") {
-      setAbonneNumCarte(res.numCarte);
-      setAbonnePrenom(res.prenom);
-      setPinAttempts(res.tentativesRestantes);
-      setPin("");
-      setPinError(null);
-      setScreen("K3");
-    } else {
-      setCardError(res.message);
-    }
-  }
-
   async function handleValidatePin(codeToTest?: string) {
     const code = codeToTest ?? pin;
-    if (!abonneNumCarte || code.length !== 4) return;
+    if (code.length !== 4) return;
     setBusy(true);
-    const res = await verifierCodeSecretAction(abonneNumCarte, code);
+    setPinError(null);
+    const res = await verifierCodeSecretDirectAction(code);
     setBusy(false);
 
     if (!res.ok) {
       setPinShake(true);
       setTimeout(() => setPinShake(false), 400);
       setPin("");
-      if (res.bloquee) {
-        setPinAttempts(0);
-        setPinError("Carte bloquée après 3 tentatives erronées.");
-      } else {
-        setPinAttempts(res.tentativesRestantes ?? 0);
-        setPinError(res.error ?? "Code erroné");
-      }
+      setPinError(res.error ?? "Code secret non reconnu.");
       return;
     }
+
+    setAbonneNumCarte(res.numCarte ?? null);
+    setAbonnePrenom(res.prenom ?? "Abonné");
 
     if (res.dejaEnCours && res.activeLocation) {
       setActiveRentalK4(
@@ -712,7 +668,9 @@ export function BorneKiosk({
                         disabled={isStationVide}
                         onClick={() => {
                           setRentalFlow("ABONNE");
-                          setScreen("K2");
+                          setPin("");
+                          setPinError(null);
+                          setScreen("K3");
                         }}
                         className="btn-sfax-primary flex min-h-[84px] items-center justify-between px-7 text-left text-2xl font-bold"
                       >
@@ -775,65 +733,19 @@ export function BorneKiosk({
           </div>
         )}
 
-        {/* K2 : LECTURE DE LA CARTE D'ADHÉSION */}
-        {screen === "K2" && (
-          <div className="card-sfax mx-auto max-w-2xl p-8 text-center">
-            <div className="mx-auto flex h-28 w-28 animate-pulse items-center justify-center rounded-full border-4 border-[#F0A42B] bg-[#0E5A6B]/10">
-              <CreditCard className="h-12 w-12 text-[#0E5A6B]" />
-            </div>
-            <h2 className="mt-6 text-3xl font-bold">
-              Identifiez-vous
-            </h2>
-            <p className="mt-2 text-lg text-[#14232B]/75">
-              Saisissez directement votre <strong>code secret à 4 chiffres</strong> (ou votre numéro de carte).
-            </p>
-
-            {cardError && (
-              <div className="mt-5 rounded-[6px] border-[1.5px] border-[#C8553D] bg-[#C8553D]/12 p-4 text-left text-base text-[#9B3925]">
-                <AlertTriangle className="mr-2 inline h-5 w-5" />
-                {cardError}
-              </div>
-            )}
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!busy && cardInput.trim()) void handleCheckCard();
-              }}
-              className="mt-6 flex gap-3"
-            >
-              <input
-                type="text"
-                inputMode="numeric"
-                value={cardInput}
-                onChange={(e) => setCardInput(e.target.value)}
-                placeholder="Code secret (4 chiffres) ou N° de carte"
-                className="flex-1 rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-4 py-4 font-mono-sfax text-2xl"
-              />
-              <button
-                type="submit"
-                disabled={busy || !cardInput.trim()}
-                className="btn-sfax-primary min-h-[64px] px-7 text-xl"
-              >
-                {busy ? "Vérification..." : "Valider"}
-              </button>
-            </form>
-          </div>
-        )}
-
-        {/* K3 : SAISIE DU CODE SECRET */}
+        {/* K3 : SAISIE DIRECTE DU CODE SECRET PIN */}
         {screen === "K3" && (
           <div className="card-sfax mx-auto grid max-w-4xl gap-8 p-8 md:grid-cols-2">
             <div className="flex flex-col justify-between">
               <div>
-                <span className="font-mono-sfax text-sm text-[#0E5A6B]">
-                  CARTE #{abonneNumCarte}
+                <span className="font-mono-sfax text-sm uppercase text-[#0E5A6B]">
+                  ESPACE ABONNÉ
                 </span>
                 <h2 className="mt-2 text-3xl font-bold">
-                  Bonjour {abonnePrenom}
+                  Code secret à 4 chiffres
                 </h2>
                 <p className="mt-2 text-lg text-[#14232B]/75">
-                  Composez votre code secret à 4 chiffres.
+                  Composez votre code secret personnel sur le pavé numérique ou au clavier.
                 </p>
 
                 <div
@@ -853,34 +765,30 @@ export function BorneKiosk({
                   ))}
                 </div>
 
-                {/* 3 points d'essais restants */}
-                <div className="mt-6 flex items-center gap-3">
-                  <span className="text-sm font-medium">
-                    Tentatives restantes : {pinAttempts}
-                  </span>
-                  <div className="flex gap-2">
-                    {[1, 2, 3].map((dot) => (
-                      <span
-                        key={dot}
-                        className={`h-3.5 w-3.5 rounded-full border border-[#14232B] ${
-                          dot <= pinAttempts ? "bg-[#5E7B3A]" : "bg-[#E3D9C6]"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  autoFocus
+                  value={pin}
+                  onChange={(e) => {
+                    const clean = e.target.value.replace(/\D/g, "").slice(0, 4);
+                    setPin(clean);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && pin.length === 4 && !busy) {
+                      e.preventDefault();
+                      void handleValidatePin(pin);
+                    }
+                  }}
+                  placeholder="Ou tapez 4 chiffres ici..."
+                  aria-label="Code secret à 4 chiffres"
+                  className="mt-5 w-full rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-4 py-3 font-mono-sfax text-xl"
+                />
 
                 {pinError && (
-                  <p
-                    className={`mt-4 rounded-[6px] border-[1.5px] p-3 text-base font-semibold ${
-                      pinAttempts <= 1
-                        ? "border-[#C8553D] bg-[#C8553D]/15 text-[#9B3925]"
-                        : "border-[#B8740B] bg-[#F0A42B]/20 text-[#7A4B00]"
-                    }`}
-                  >
-                    {pinAttempts === 1
-                      ? "Dernière tentative avant blocage de la carte !"
-                      : pinError}
+                  <p className="mt-4 rounded-[6px] border-[1.5px] border-[#C8553D] bg-[#C8553D]/15 p-3 text-base font-semibold text-[#9B3925]">
+                    {pinError}
                   </p>
                 )}
               </div>
@@ -903,7 +811,7 @@ export function BorneKiosk({
                 <button
                   key={d}
                   type="button"
-                  disabled={pinAttempts === 0 || pin.length >= 4}
+                  disabled={pin.length >= 4}
                   onClick={() => {
                     const next = pin + d;
                     setPin(next);
@@ -922,7 +830,7 @@ export function BorneKiosk({
               </button>
               <button
                 type="button"
-                disabled={pinAttempts === 0 || pin.length >= 4}
+                disabled={pin.length >= 4}
                 onClick={() => setPin((p) => p + keypadDigits[9])}
                 className="btn-sfax-outline h-20 font-mono-sfax text-3xl font-bold"
               >
@@ -930,11 +838,11 @@ export function BorneKiosk({
               </button>
               <button
                 type="button"
-                disabled={pin.length !== 4 || busy || pinAttempts === 0}
+                disabled={pin.length !== 4 || busy}
                 onClick={() => handleValidatePin()}
                 className="btn-sfax-primary h-20 text-lg"
               >
-                Valider
+                {busy ? "..." : "Valider"}
               </button>
             </div>
           </div>

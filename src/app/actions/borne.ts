@@ -43,180 +43,81 @@ export async function getBorneBootstrapAction(stationId?: number) {
   };
 }
 
-export async function verifierCarteAbonneAction(numCarteRaw: string) {
-  const trimmed = numCarteRaw.trim();
-  const numCarte = Number.parseInt(trimmed, 10);
-  if (!Number.isFinite(numCarte) || numCarte <= 0) {
-    return {
-      status: "INCONNUE" as const,
-      message: "Code secret ou carte non reconnu(e).",
-    };
-  }
-
-  const supabase = getSupabaseAdmin();
-  const { data: carteByNum } = await supabase
-    .from("cartes_adhesion")
-    .select("*, utilisateurs(id_utilisateur, prenom, nom)")
-    .eq("num_carte", numCarte)
-    .maybeSingle();
-
-  let carte = carteByNum;
-  let matchedByPin = false;
-
-  // If no card matched by card number and input is a 4-digit code, match directly by secret PIN
-  if (!carte && /^[0-9]{4}$/.test(trimmed)) {
-    const { data: allCards } = await supabase
-      .from("cartes_adhesion")
-      .select("*, utilisateurs(id_utilisateur, prenom, nom)")
-      .order("created_at", { ascending: false });
-
-    for (const c of allCards ?? []) {
-      const normalizedHash = String(c.code_secret_hash).replace(
-        /^\$2y\$/,
-        "$2b$"
-      );
-      if (await bcrypt.compare(trimmed, normalizedHash)) {
-        carte = c;
-        matchedByPin = true;
-        break;
-      }
-    }
-  }
-
-  if (!carte) {
-    return {
-      status: "INCONNUE" as const,
-      message:
-        "Code secret ou carte non reconnu(e). Veuillez contacter l'agence CycloSfaxcity.",
-    };
-  }
-
-  if (carte.bloquee) {
-    return {
-      status: "BLOQUEE" as const,
-      message:
-        "Carte bloquée suite à 3 codes erronés. Présentez-vous à l'agence avec votre CIN pour la débloquer.",
-    };
-  }
-
-  if (!carte.active) {
-    return {
-      status: "DESACTIVEE" as const,
-      message: "Cette carte d'adhésion a été désactivée.",
-    };
-  }
-
-  if (new Date(carte.date_expiration) < new Date(new Date().toDateString())) {
-    return {
-      status: "EXPIREE" as const,
-      dateExpiration: carte.date_expiration,
-      message: `Carte expirée le ${carte.date_expiration}. Renouvelez votre abonnement à l'agence.`,
-    };
-  }
-
-  const user = Array.isArray(carte.utilisateurs)
-    ? carte.utilisateurs[0]
-    : carte.utilisateurs;
-
-  if (matchedByPin) {
-    await supabase
-      .from("cartes_adhesion")
-      .update({ tentatives_erronees: 0 })
-      .eq("num_carte", carte.num_carte);
-
-    const { data: activeLoc } = await supabase
-      .from("locations")
-      .select(
-        "id_location, num_serie, date_heure_debut, stations!locations_id_station_depart_fkey(nom), velos(couleur, couleur_hex, types_velo(libelle))"
-      )
-      .eq("id_utilisateur", carte.id_utilisateur)
-      .is("date_heure_fin", null)
-      .maybeSingle();
-
-    return {
-      status: "PIN_DIRECT" as const,
-      numCarte: carte.num_carte,
-      prenom: user?.prenom ?? "Abonné",
-      dejaEnCours: Boolean(activeLoc),
-      activeLocation: activeLoc ?? null,
-    };
-  }
-
-  return {
-    status: "VALIDE" as const,
-    numCarte: carte.num_carte,
-    prenom: user?.prenom ?? "Abonné",
-    tentativesRestantes: Math.max(0, 3 - (carte.tentatives_erronees ?? 0)),
-  };
-}
-
-export async function verifierCodeSecretAction(numCarte: number, code: string) {
+export async function verifierCodeSecretDirectAction(code: string) {
   if (!/^[0-9]{4}$/.test(code)) {
     return { ok: false, error: "Le code secret comporte 4 chiffres." };
   }
 
   const supabase = getSupabaseAdmin();
-  const { data: carte } = await supabase
+  const { data: allCards } = await supabase
     .from("cartes_adhesion")
-    .select("*")
-    .eq("num_carte", numCarte)
-    .maybeSingle();
+    .select("*, utilisateurs(id_utilisateur, prenom, nom)")
+    .order("created_at", { ascending: false });
 
-  if (!carte || !carte.active || carte.bloquee) {
-    return { ok: false, bloquee: true, error: "Carte indisponible ou bloquée." };
+  let matched: (NonNullable<typeof allCards>)[number] | null = null;
+  for (const c of allCards ?? []) {
+    const normalizedHash = String(c.code_secret_hash).replace(/^\$2y\$/, "$2b$");
+    if (await bcrypt.compare(code, normalizedHash)) {
+      matched = c;
+      break;
+    }
   }
 
-  const normalizedHash = String(carte.code_secret_hash).replace(
-    /^\$2y\$/,
-    "$2b$"
-  );
-  const valid = await bcrypt.compare(code, normalizedHash);
-
-  if (!valid) {
-    const nextErr = (carte.tentatives_erronees ?? 0) + 1;
-    const bloquee = nextErr >= 3;
-    await supabase
-      .from("cartes_adhesion")
-      .update({
-        tentatives_erronees: Math.min(3, nextErr),
-        bloquee,
-      })
-      .eq("num_carte", numCarte);
-
+  if (!matched) {
     return {
       ok: false,
-      bloquee,
-      tentativesRestantes: Math.max(0, 3 - nextErr),
-      error: bloquee
-        ? "Carte bloquée après 3 tentatives erronées."
-        : "Code erroné",
+      error: "Code secret non reconnu. Veuillez contacter l'agence CycloSfaxcity.",
+    };
+  }
+
+  if (matched.bloquee) {
+    return {
+      ok: false,
+      bloquee: true,
+      error:
+        "Carte bloquée suite à 3 codes erronés. Présentez-vous à l'agence avec votre CIN pour la débloquer.",
+    };
+  }
+
+  if (!matched.active) {
+    return {
+      ok: false,
+      error: "Cette carte d'adhésion a été désactivée.",
+    };
+  }
+
+  if (new Date(matched.date_expiration) < new Date(new Date().toDateString())) {
+    return {
+      ok: false,
+      error: `Carte expirée le ${matched.date_expiration}. Renouvelez votre abonnement à l'agence.`,
     };
   }
 
   await supabase
     .from("cartes_adhesion")
     .update({ tentatives_erronees: 0 })
-    .eq("num_carte", numCarte);
+    .eq("num_carte", matched.num_carte);
 
-  // Vérifier si une location est déjà en cours (K4)
+  const user = Array.isArray(matched.utilisateurs)
+    ? matched.utilisateurs[0]
+    : matched.utilisateurs;
+
   const { data: activeLoc } = await supabase
     .from("locations")
     .select(
       "id_location, num_serie, date_heure_debut, stations!locations_id_station_depart_fkey(nom), velos(couleur, couleur_hex, types_velo(libelle))"
     )
-    .eq("id_utilisateur", carte.id_utilisateur)
+    .eq("id_utilisateur", matched.id_utilisateur)
     .is("date_heure_fin", null)
     .maybeSingle();
 
-  if (activeLoc) {
-    return {
-      ok: true,
-      dejaEnCours: true,
-      activeLocation: activeLoc,
-    };
-  }
-
-  return { ok: true, dejaEnCours: false };
+  return {
+    ok: true,
+    numCarte: matched.num_carte,
+    prenom: user?.prenom ?? "Abonné",
+    dejaEnCours: Boolean(activeLoc),
+    activeLocation: activeLoc ?? null,
+  };
 }
 
 export async function demarrerLocationAbonneAction(

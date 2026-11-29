@@ -253,37 +253,22 @@ export function AbonnesView({
       {createdCardInfo && (
         <div className="card-sfax border-[#5E7B3A] bg-[#5E7B3A]/10 p-5 space-y-2">
           <p className="font-semibold text-[#3D5223]">
-            Identifiants de connexion borne{createdCardInfo.label ? ` — ${createdCardInfo.label}` : ""} (PIN affiché une seule fois) :
+            Code secret (PIN) généré{createdCardInfo.label ? ` — ${createdCardInfo.label}` : ""} (affiché une seule fois) :
           </p>
-          <div className="flex flex-wrap items-center gap-6 pt-1">
-            <div>
-              <span className="block font-mono-sfax text-xs uppercase text-[#14232B]/70">
-                1. N° de carte d&apos;adhésion
-              </span>
-              <span className="font-mono-sfax text-3xl font-bold text-[#0E5A6B]">
-                #{createdCardInfo.numCarte}
-              </span>
-            </div>
-            <div>
-              <span className="block font-mono-sfax text-xs uppercase text-[#14232B]/70">
-                2. Code secret (PIN)
-              </span>
-              <div className="flex items-center gap-3">
-                <span className="font-mono-sfax text-3xl font-bold">
-                  {hidePin ? "••••" : createdCardInfo.pin}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setHidePin((v) => !v)}
-                  className="btn-sfax-outline px-3 py-1.5 text-xs"
-                >
-                  {hidePin ? "Afficher" : "Masquer"}
-                </button>
-              </div>
-            </div>
+          <div className="flex items-center gap-3 pt-1">
+            <span className="font-mono-sfax text-3xl font-bold">
+              {hidePin ? "••••" : createdCardInfo.pin}
+            </span>
+            <button
+              type="button"
+              onClick={() => setHidePin((v) => !v)}
+              className="btn-sfax-outline px-3 py-1.5 text-xs"
+            >
+              {hidePin ? "Afficher" : "Masquer"}
+            </button>
           </div>
           <p className="text-xs text-[#14232B]/75">
-            Sur la borne, l&apos;abonné peut saisir directement son <strong>code secret à 4 chiffres</strong> (ou son N° de carte).
+            L&apos;abonné saisit directement ce <strong>code secret à 4 chiffres</strong> sur la borne.
           </p>
         </div>
       )}
