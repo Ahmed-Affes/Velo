@@ -33,7 +33,7 @@ import {
   type AppNotificationItem,
 } from "@/components/ui/NotificationBell";
 import type { VelosfRealtimeEvent } from "@/lib/realtime-types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTimeSeconds } from "@/lib/format";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import {
   getTechnicienBootstrapAction,
@@ -1147,6 +1147,11 @@ export function TechnicienApp({
                             </span>
                           </div>
                           <p className="mt-1 text-xl font-bold">{st?.nom}</p>
+                          {etape.effectuee && etape.completed_at && (
+                            <p className="mt-1 font-mono-sfax text-xs text-[#0E5A6B]">
+                              Terminée le {formatDateTimeSeconds(etape.completed_at)}
+                            </p>
+                          )}
 
                           {brokenAtStation.length > 0 &&
                             currentMission.statut !== "TERMINE" &&

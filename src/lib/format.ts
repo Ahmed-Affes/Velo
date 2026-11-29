@@ -23,6 +23,13 @@ export function formatDateTime(dateInput: string | Date): string {
   return `${formatDate(dateInput)} ${formatTime(dateInput)}`;
 }
 
+export function formatDateTimeSeconds(dateInput: string | Date): string {
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return "—";
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${formatDate(d)} à ${formatTime(d)}:${ss}`;
+}
+
 export function formatDurationMinutes(minutes: number): string {
   const mins = Math.max(0, Math.round(minutes));
   const h = Math.floor(mins / 60);

@@ -249,14 +249,25 @@ export async function executerEtapeMissionAction(input: {
     }
   }
 
-  await supabase
+  const stepUpdate = {
+    effectuee: true,
+    nb_velos_reel: input.nbVelosReel,
+    motif_ecart: input.motifEcart?.trim() || null,
+  };
+  const { error: stepErr } = await supabase
     .from("etapes_itineraire")
     .update({
-      effectuee: true,
-      nb_velos_reel: input.nbVelosReel,
-      motif_ecart: input.motifEcart?.trim() || null,
+      ...stepUpdate,
+      completed_at: new Date().toISOString(),
     })
     .eq("id_etape", input.idEtape);
+
+  if (stepErr?.message?.includes("completed_at")) {
+    await supabase
+      .from("etapes_itineraire")
+      .update(stepUpdate)
+      .eq("id_etape", input.idEtape);
+  }
 
   const hasDiff = Boolean(input.motifEcart?.trim());
   await broadcastVelosfEvent({

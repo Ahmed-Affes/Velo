@@ -6,6 +6,9 @@ ALTER TABLE camions
   ADD COLUMN IF NOT EXISTS capacite INT NOT NULL DEFAULT 12 CHECK (capacite > 0),
   ADD COLUMN IF NOT EXISTS kilometrage INT NOT NULL DEFAULT 0 CHECK (kilometrage >= 0);
 
+ALTER TABLE etapes_itineraire
+  ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+
 DO $$
 DECLARE
   t TEXT;

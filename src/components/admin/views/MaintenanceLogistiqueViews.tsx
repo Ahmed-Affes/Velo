@@ -11,6 +11,7 @@ import {
   Pencil,
   Truck,
   X,
+  Clock,
 } from "lucide-react";
 import type {
   Reclamation,
@@ -26,7 +27,7 @@ import type {
 } from "@/lib/supabase/types";
 import { SfaxMap } from "@/components/ui/SfaxMap";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { formatDate, isValidPlate } from "@/lib/format";
+import { formatDate, formatDateTimeSeconds, isValidPlate } from "@/lib/format";
 import {
   buildDefaultItinerarySteps,
   simulateAndValidateItinerary,
@@ -1028,6 +1029,7 @@ export function OrdresMissionView({
         const myEtapes = etapes.filter(
           (e) => e.id_itineraire === detailOrdre.id_itineraire
         );
+        const doneCount = myEtapes.filter((e) => e.effectuee).length;
         const aboard = velos.filter(
           (v) => v.immatriculation_camion === detailOrdre.immatriculation_camion
         ).length;
@@ -1038,7 +1040,7 @@ export function OrdresMissionView({
               <div className="flex items-center justify-between border-b border-[#E3D9C6] pb-3">
                 <div>
                   <span className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
-                    Détails Ordre de Mission
+                    Détails Ordre de Mission · Émis le {formatDateTimeSeconds(detailOrdre.created_at)}
                   </span>
                   <h3 className="text-2xl font-bold">
                     Ordre #{detailOrdre.id_ordre} — {detailOrdre.statut}
@@ -1079,33 +1081,68 @@ export function OrdresMissionView({
               </div>
 
               <div>
-                <h4 className="mb-2 text-base font-bold">
-                  Étapes de l&apos;itinéraire #{detailOrdre.id_itineraire} (
-                  {formatDate(detailOrdre.date_mission)})
-                </h4>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="text-base font-bold">
+                    Étapes de l&apos;itinéraire #{detailOrdre.id_itineraire} (
+                    {formatDate(detailOrdre.date_mission)})
+                  </h4>
+                  <span className="rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-0.5 font-mono-sfax text-xs font-semibold text-[#0E5A6B]">
+                    {doneCount}/{myEtapes.length} effectuée(s)
+                  </span>
+                </div>
                 <div className="space-y-2 border-l-2 border-dotted border-[#0E5A6B] pl-4">
                   {myEtapes.map((et) => {
                     const st = stations.find(
                       (s) => s.id_station === et.id_station
                     );
+                    const hasEcart =
+                      et.effectuee &&
+                      et.nb_velos_reel !== null &&
+                      et.nb_velos_reel !== et.nb_velos;
                     return (
                       <div
                         key={et.id_etape}
-                        className="rounded border border-[#E3D9C6] bg-[#FFFDF8] p-3"
+                        className="rounded border border-[#E3D9C6] bg-[#FFFDF8] p-3.5 space-y-1.5"
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="font-mono-sfax text-sm font-bold text-[#0E5A6B]">
                             #{et.ordre} · {et.action} {et.nb_velos} vélo(s)
                           </span>
-                          <span className="font-mono-sfax text-xs font-semibold">
+                          <span
+                            className={`rounded px-2 py-0.5 font-mono-sfax text-xs font-semibold ${
+                              et.effectuee
+                                ? hasEcart
+                                  ? "bg-[#F0A42B]/25 text-[#7A4B00]"
+                                  : "bg-[#5E7B3A]/15 text-[#3D5223]"
+                                : "bg-[#F6F1E7] text-[#14232B]/75"
+                            }`}
+                          >
                             {et.effectuee
-                              ? `Effectuée (${et.nb_velos_reel} réel)`
+                              ? `Effectuée · Prévu ${et.nb_velos} / Réel ${et.nb_velos_reel ?? et.nb_velos}`
                               : "À faire"}
                           </span>
                         </div>
-                        <p className="mt-1 text-sm font-semibold">{st?.nom}</p>
+                        <p className="text-sm font-semibold">
+                          {st?.nom ?? `Station #${et.id_station}`}
+                          {st && (
+                            <span className="ml-2 font-mono-sfax text-xs font-normal text-[#14232B]/65">
+                              ({st.nb_velos_actuel}/{st.capacite} vélos actuellement)
+                            </span>
+                          )}
+                        </p>
+                        {st?.adresse && (
+                          <p className="text-xs text-[#14232B]/70">{st.adresse}</p>
+                        )}
+                        {et.effectuee && (
+                          <p className="inline-flex items-center gap-1.5 font-mono-sfax text-xs text-[#0E5A6B]">
+                            <Clock className="h-3.5 w-3.5" />
+                            {et.completed_at
+                              ? `Terminée le ${formatDateTimeSeconds(et.completed_at)}`
+                              : "Heure exacte non enregistrée (avant mise à jour)"}
+                          </p>
+                        )}
                         {et.motif_ecart && (
-                          <p className="mt-1 text-xs text-[#C8553D]">
+                          <p className="rounded bg-[#C8553D]/10 px-2.5 py-1.5 text-xs font-medium text-[#9B3925]">
                             Écart signalé : {et.motif_ecart}
                           </p>
                         )}

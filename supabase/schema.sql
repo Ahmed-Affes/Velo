@@ -275,6 +275,7 @@ CREATE TABLE IF NOT EXISTS etapes_itineraire (
   effectuee BOOLEAN NOT NULL DEFAULT FALSE,
   nb_velos_reel INT,
   motif_ecart TEXT,
+  completed_at TIMESTAMPTZ,
   UNIQUE (id_itineraire, ordre)
 );
 

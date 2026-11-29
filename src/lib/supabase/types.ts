@@ -194,6 +194,7 @@ export interface EtapeItineraire {
   effectuee: boolean;
   nb_velos_reel: number | null;
   motif_ecart: string | null;
+  completed_at?: string | null;
 }
 
 export interface OrdreMission {
