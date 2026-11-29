@@ -768,7 +768,7 @@ export function BorneKiosk({
               Passez votre carte devant le lecteur
             </h2>
             <p className="mt-2 text-lg text-[#14232B]/75">
-              Ou saisissez votre numéro de carte d&apos;adhésion.
+              Saisissez d&apos;abord votre <strong>numéro de carte d&apos;adhésion</strong> (ex. 1), puis votre code secret à l&apos;écran suivant.
             </p>
 
             {cardError && (
@@ -784,7 +784,7 @@ export function BorneKiosk({
                 inputMode="numeric"
                 value={cardInput}
                 onChange={(e) => setCardInput(e.target.value)}
-                placeholder="N° de carte"
+                placeholder="N° de carte (ex. 1)"
                 className="flex-1 rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-4 py-4 font-mono-sfax text-2xl"
               />
               <button

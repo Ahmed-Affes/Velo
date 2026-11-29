@@ -95,7 +95,11 @@ export function AbonnesView({
   const [tel, setTel] = useState("+216 ");
   const [exp, setExp] = useState(() => computeExpiryIso(12));
   const [msg, setMsg] = useState<string | null>(null);
-  const [createdPin, setCreatedPin] = useState<string | null>(null);
+  const [createdCardInfo, setCreatedCardInfo] = useState<{
+    numCarte: number;
+    pin: string;
+    label?: string;
+  } | null>(null);
   const [hidePin, setHidePin] = useState(false);
 
   const abonnes = utilisateurs
@@ -135,7 +139,15 @@ export function AbonnesView({
       setMsg(res.error ?? "Erreur");
       return;
     }
-    setCreatedPin(res.pinClair ?? null);
+    setCreatedCardInfo(
+      res.pinClair && res.carte
+        ? {
+            numCarte: res.carte.num_carte,
+            pin: res.pinClair,
+            label: `${prenom.trim()} ${nom.trim()}`.trim(),
+          }
+        : null
+    );
     setHidePin(false);
     setNom("");
     setPrenom("");
@@ -223,7 +235,7 @@ export function AbonnesView({
           type="button"
           onClick={() => {
             setShowNew((v) => !v);
-            setCreatedPin(null);
+            setCreatedCardInfo(null);
           }}
           className="btn-sfax-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
         >
@@ -238,23 +250,41 @@ export function AbonnesView({
         </div>
       )}
 
-      {createdPin && (
-        <div className="card-sfax border-[#5E7B3A] bg-[#5E7B3A]/10 p-5">
+      {createdCardInfo && (
+        <div className="card-sfax border-[#5E7B3A] bg-[#5E7B3A]/10 p-5 space-y-2">
           <p className="font-semibold text-[#3D5223]">
-            Code secret généré (affiché une seule fois) :
+            Identifiants de connexion borne{createdCardInfo.label ? ` — ${createdCardInfo.label}` : ""} (PIN affiché une seule fois) :
           </p>
-          <div className="mt-2 flex items-center gap-3">
-            <span className="font-mono-sfax text-3xl font-bold">
-              {hidePin ? "••••" : createdPin}
-            </span>
-            <button
-              type="button"
-              onClick={() => setHidePin((v) => !v)}
-              className="btn-sfax-outline px-3 py-1.5 text-xs"
-            >
-              {hidePin ? "Afficher" : "Masquer"}
-            </button>
+          <div className="flex flex-wrap items-center gap-6 pt-1">
+            <div>
+              <span className="block font-mono-sfax text-xs uppercase text-[#14232B]/70">
+                1. N° de carte d&apos;adhésion
+              </span>
+              <span className="font-mono-sfax text-3xl font-bold text-[#0E5A6B]">
+                #{createdCardInfo.numCarte}
+              </span>
+            </div>
+            <div>
+              <span className="block font-mono-sfax text-xs uppercase text-[#14232B]/70">
+                2. Code secret (PIN)
+              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono-sfax text-3xl font-bold">
+                  {hidePin ? "••••" : createdCardInfo.pin}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHidePin((v) => !v)}
+                  className="btn-sfax-outline px-3 py-1.5 text-xs"
+                >
+                  {hidePin ? "Afficher" : "Masquer"}
+                </button>
+              </div>
+            </div>
           </div>
+          <p className="text-xs text-[#14232B]/75">
+            Sur la borne, l&apos;abonné saisit d&apos;abord le <strong>N° de carte ({createdCardInfo.numCarte})</strong>, puis le <strong>code secret à 4 chiffres</strong>.
+          </p>
         </div>
       )}
 
@@ -471,7 +501,14 @@ export function AbonnesView({
                           carte.num_carte,
                           "RESET_PIN"
                         );
-                        if (r.pinClair) setCreatedPin(r.pinClair);
+                        if (r.pinClair) {
+                          setCreatedCardInfo({
+                            numCarte: carte.num_carte,
+                            pin: r.pinClair,
+                            label: `${u.prenom} ${u.nom}`.trim(),
+                          });
+                          setHidePin(false);
+                        }
                         await onRefresh();
                       }}
                       className="inline-flex items-center gap-1 rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-1.5 text-xs font-semibold"
