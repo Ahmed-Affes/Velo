@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -123,6 +123,7 @@ export function TechnicienApp({
   const [showFaultForm, setShowFaultForm] = useState(false);
   const [diagChips, setDiagChips] = useState<string[]>([]);
   const [diagText, setDiagText] = useState("");
+  const syncingRef = useRef(false);
 
   // T3 Mission
   const [stepCount, setStepCount] = useState<number | null>(null);
@@ -197,6 +198,7 @@ export function TechnicienApp({
   }
 
   const syncOfflineQueue = useCallback(async () => {
+    if (syncingRef.current) return;
     const raw = localStorage.getItem("velosf_tech_queue");
     if (!raw) return;
     let queue: Array<{ numSerie: string; bonEtat: boolean; diagnostic?: string }> =
@@ -213,30 +215,46 @@ export function TechnicienApp({
       return;
     }
 
-    const remaining: typeof queue = [];
-    let synced = 0;
-    for (const item of queue) {
-      try {
-        const res = await enregistrerControleJournalierAction(item);
-        if (res.ok) {
-          synced += 1;
-        } else {
+    syncingRef.current = true;
+    try {
+      const remaining: typeof queue = [];
+      let synced = 0;
+      let rejected = 0;
+      for (const item of queue) {
+        try {
+          const res = await enregistrerControleJournalierAction(item);
+          if (res.ok) {
+            synced += 1;
+          } else {
+            // Validation / state conflict: do not retry endlessly
+            rejected += 1;
+          }
+        } catch {
           remaining.push(item);
         }
-      } catch {
-        remaining.push(item);
       }
-    }
 
-    if (remaining.length > 0) {
-      localStorage.setItem("velosf_tech_queue", JSON.stringify(remaining));
-    } else {
-      localStorage.removeItem("velosf_tech_queue");
-    }
-    setPendingQueue(remaining.length);
-    if (synced > 0) {
-      showToastMsg(`${synced} contrôle(s) hors-ligne synchronisé(s).`);
-      await refresh();
+      if (remaining.length > 0) {
+        localStorage.setItem("velosf_tech_queue", JSON.stringify(remaining));
+      } else {
+        localStorage.removeItem("velosf_tech_queue");
+      }
+      setPendingQueue(remaining.length);
+      if (synced > 0) {
+        showToastMsg(
+          rejected > 0
+            ? `${synced} contrôle(s) synchronisé(s), ${rejected} ignoré(s) (vélo déjà traité/indisponible).`
+            : `${synced} contrôle(s) hors-ligne synchronisé(s).`
+        );
+        await refresh();
+      } else if (rejected > 0) {
+        showToastMsg(
+          `${rejected} contrôle(s) hors-ligne ignoré(s) (vélo déjà traité ou indisponible).`
+        );
+        await refresh();
+      }
+    } finally {
+      syncingRef.current = false;
     }
   }, [refresh]);
 
@@ -295,32 +313,82 @@ export function TechnicienApp({
     : [];
   const bikesInTruck = bikesAboardList.length;
 
-  const activeBikesTotal = data.velos.filter((v) => v.etat !== "REFORME").length;
-  const checkedCount = data.controlesAujourdhui.length;
+  const activeBikeSerials = new Set(
+    data.velos.filter((v) => v.etat !== "REFORME").map((v) => v.num_serie)
+  );
+  const activeBikesTotal = activeBikeSerials.size;
+  const todayControlMap = new Map(
+    data.controlesAujourdhui.map((c) => [c.num_serie, c])
+  );
+  const checkedCount = data.controlesAujourdhui.filter((c) =>
+    activeBikeSerials.has(c.num_serie)
+  ).length;
+  const liveSelectedBike = selectedBike
+    ? data.velos.find((v) => v.num_serie === selectedBike.num_serie) ??
+      selectedBike
+    : null;
   const plannedTodayReps = data.reparations.filter(
     (r) => r.statut !== "TERMINEE"
   );
 
+  function selectBikeForControl(bike: Velo) {
+    setScanSerial(bike.num_serie);
+    setSelectedBike(bike);
+    setShowFaultForm(false);
+    setDiagChips([]);
+    setDiagText("");
+  }
+
   async function submitControle(bonEtat: boolean) {
-    if (!selectedBike) return;
+    if (!liveSelectedBike) return;
+    if (liveSelectedBike.etat !== "DISPONIBLE") {
+      showToastMsg(
+        `Contrôle impossible : ce vélo est actuellement ${liveSelectedBike.etat}.`
+      );
+      return;
+    }
+    const existingToday = todayControlMap.get(liveSelectedBike.num_serie);
+    if (existingToday && bonEtat) {
+      showToastMsg("Ce vélo a déjà été contrôlé en bon état aujourd'hui.");
+      return;
+    }
+
     const diagnostic = [...diagChips, diagText.trim()]
       .filter(Boolean)
       .join(" — ");
 
+    if (!bonEtat && diagnostic.trim().length < 3) {
+      showToastMsg("Précisez la panne constatée (min. 3 caractères).");
+      return;
+    }
+
     if (offline) {
-      const q = JSON.parse(localStorage.getItem("velosf_tech_queue") || "[]");
-      q.push({ numSerie: selectedBike.num_serie, bonEtat, diagnostic });
-      localStorage.setItem("velosf_tech_queue", JSON.stringify(q));
-      setPendingQueue(q.length);
+      let q: Array<{ numSerie: string; bonEtat: boolean; diagnostic?: string }> =
+        [];
+      try {
+        q = JSON.parse(localStorage.getItem("velosf_tech_queue") || "[]");
+        if (!Array.isArray(q)) q = [];
+      } catch {
+        q = [];
+      }
+      const next = [
+        ...q.filter((x) => x.numSerie !== liveSelectedBike.num_serie),
+        { numSerie: liveSelectedBike.num_serie, bonEtat, diagnostic },
+      ];
+      localStorage.setItem("velosf_tech_queue", JSON.stringify(next));
+      setPendingQueue(next.length);
       showToastMsg("Action enregistrée hors connexion.");
       setSelectedBike(null);
+      setScanSerial("");
       setShowFaultForm(false);
+      setDiagChips([]);
+      setDiagText("");
       return;
     }
 
     setBusy(true);
     const res = await enregistrerControleJournalierAction({
-      numSerie: selectedBike.num_serie,
+      numSerie: liveSelectedBike.num_serie,
       bonEtat,
       diagnostic,
     });
@@ -333,7 +401,7 @@ export function TechnicienApp({
 
     showToastMsg(
       bonEtat
-        ? `Vélo ${selectedBike.num_serie} contrôlé : bon état.`
+        ? `Vélo ${liveSelectedBike.num_serie} contrôlé : bon état.`
         : `Réclamation #${res.idReclamation} envoyée au Responsable.`
     );
     setSelectedBike(null);
@@ -715,103 +783,171 @@ export function TechnicienApp({
           )}
 
           {/* T2 · CONTRÔLE JOURNALIER */}
-          {tab === "T2" && (
+          {tab === "T2" && (() => {
+            const query = scanSerial.trim().toUpperCase();
+            const isExactSelected = Boolean(
+              liveSelectedBike && query === liveSelectedBike.num_serie
+            );
+            const quickPickBikes = data.velos
+              .filter((v) => v.etat !== "REFORME")
+              .filter((v) => !query || isExactSelected || v.num_serie.includes(query));
+            const selectedTodayCtrl = liveSelectedBike
+              ? todayControlMap.get(liveSelectedBike.num_serie)
+              : undefined;
+            const blockedReason = liveSelectedBike
+              ? liveSelectedBike.etat === "LOUE"
+                ? "Contrôle impossible : ce vélo est actuellement en cours de location."
+                : liveSelectedBike.etat === "REFORME"
+                ? "Contrôle impossible : ce vélo est réformé et hors service."
+                : liveSelectedBike.etat === "EN_REPARATION"
+                ? "Contrôle impossible : ce vélo est déjà en cours de réparation."
+                : liveSelectedBike.etat === "EN_PANNE"
+                ? "Contrôle impossible : ce vélo est déjà signalé en panne."
+                : null
+              : null;
+
+            return (
             <div className="grid gap-6 lg:grid-cols-2">
               <div className="card-sfax space-y-4 p-6">
-                <h2 className="text-2xl font-bold">Contrôle journalier</h2>
-                <label className="block text-sm font-semibold">
-                  Scanner ou saisir le n° de série
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={scanSerial}
-                    onChange={(e) => setScanSerial(e.target.value.toUpperCase())}
-                    placeholder="VSF-XXXXXX"
-                    className="flex-1 rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-3.5 py-2.5 font-mono-sfax text-lg"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const found = data.velos.find(
-                        (v) => v.num_serie === scanSerial.trim().toUpperCase()
-                      );
-                      if (!found) {
-                        showToastMsg("Vélo introuvable.");
-                      } else {
-                        setSelectedBike(found);
-                        setShowFaultForm(false);
-                      }
-                    }}
-                    className="btn-sfax-primary px-5"
-                  >
-                    <Camera className="h-5 w-5" />
-                  </button>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-2xl font-bold">Contrôle journalier</h2>
+                  <span className="rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-1 font-mono-sfax text-xs font-semibold text-[#0E5A6B]">
+                    {checkedCount} / {activeBikesTotal} contrôlé(s)
+                  </span>
                 </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const found = data.velos.find(
+                      (v) => v.num_serie === scanSerial.trim().toUpperCase()
+                    );
+                    if (!found) {
+                      showToastMsg("Vélo introuvable.");
+                    } else {
+                      selectBikeForControl(found);
+                    }
+                  }}
+                  className="space-y-2"
+                >
+                  <label
+                    htmlFor="tech-scan-serial"
+                    className="block text-sm font-semibold"
+                  >
+                    Scanner ou saisir le n° de série
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="tech-scan-serial"
+                      type="text"
+                      value={scanSerial}
+                      onChange={(e) => setScanSerial(e.target.value.toUpperCase())}
+                      placeholder="VSF-XXXXXX"
+                      className="flex-1 rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] px-3.5 py-2.5 font-mono-sfax text-lg"
+                    />
+                    <button
+                      type="submit"
+                      className="btn-sfax-primary px-5"
+                      aria-label="Rechercher le vélo"
+                    >
+                      <Camera className="h-5 w-5" />
+                    </button>
+                  </div>
+                </form>
 
                 <div>
                   <p className="mb-2 text-xs font-semibold uppercase text-[#0E5A6B]">
-                    Sélection rapide dans le parc :
+                    Sélection rapide dans le parc ({quickPickBikes.length}) :
                   </p>
-                  {data.velos.length === 0 ? (
+                  {quickPickBikes.length === 0 ? (
                     <p className="text-sm text-[#14232B]/70">
-                      Aucun vélo enregistré dans le parc.
+                      {data.velos.length === 0
+                        ? "Aucun vélo enregistré dans le parc."
+                        : "Aucun vélo actif ne correspond à la recherche."}
                     </p>
                   ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {data.velos.slice(0, 12).map((v) => (
-                        <button
-                          key={v.num_serie}
-                          type="button"
-                          onClick={() => {
-                            setScanSerial(v.num_serie);
-                            setSelectedBike(v);
-                            setShowFaultForm(false);
-                          }}
-                          className="rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-1.5 font-mono-sfax text-xs font-semibold hover:bg-[#E3D9C6]"
-                        >
-                          {v.num_serie}
-                        </button>
-                      ))}
+                    <div className="flex max-h-60 flex-wrap gap-2 overflow-y-auto pr-1">
+                      {quickPickBikes.map((v) => {
+                        const ctrl = todayControlMap.get(v.num_serie);
+                        const isSelected =
+                          liveSelectedBike?.num_serie === v.num_serie;
+                        const isBlocked = v.etat !== "DISPONIBLE";
+                        return (
+                          <button
+                            key={v.num_serie}
+                            type="button"
+                            onClick={() => selectBikeForControl(v)}
+                            className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 font-mono-sfax text-xs font-semibold transition-colors ${
+                              isSelected
+                                ? "border-[#14232B] bg-[#F0A42B] text-[#14232B]"
+                                : ctrl?.bon_etat
+                                ? "border-[#5E7B3A] bg-[#5E7B3A]/15 text-[#3D5223]"
+                                : isBlocked
+                                ? "border-[#14232B]/30 bg-[#F6F1E7]/60 text-[#14232B]/60"
+                                : "border-[#14232B] bg-[#F6F1E7] hover:bg-[#E3D9C6]"
+                            }`}
+                          >
+                            <span>{v.num_serie}</span>
+                            {ctrl?.bon_etat && <span aria-label="Contrôlé">✓</span>}
+                            {v.etat !== "DISPONIBLE" && (
+                              <span className="text-[10px] uppercase">
+                                ({v.etat === "EN_REPARATION" ? "Rép." : v.etat})
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               </div>
 
-              {selectedBike && (
+              {liveSelectedBike && (
                 <div className="card-sfax space-y-4 p-6">
                   <div className="flex items-center justify-between">
                     <span className="font-mono-sfax text-2xl font-bold">
-                      {selectedBike.num_serie}
+                      {liveSelectedBike.num_serie}
                     </span>
-                    <StatusChip etat={selectedBike.etat} size="md" />
+                    <StatusChip etat={liveSelectedBike.etat} size="md" />
                   </div>
 
-                  {selectedBike.etat === "LOUE" ||
-                  selectedBike.etat === "REFORME" ? (
+                  {blockedReason ? (
                     <p className="rounded bg-[#C8553D]/15 p-4 text-base font-semibold text-[#9B3925]">
-                      Contrôle impossible : ce vélo est actuellement{" "}
-                      {selectedBike.etat}.
+                      {blockedReason}
                     </p>
                   ) : !showFaultForm ? (
-                    <div className="grid grid-cols-2 gap-4 pt-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => submitControle(true)}
-                        className="min-h-[84px] rounded-[6px] border-[1.5px] border-[#14232B] bg-[#5E7B3A] text-lg font-bold text-white shadow-[3px_3px_0_#14232B]"
+                    <div className="space-y-3 pt-1">
+                      {selectedTodayCtrl?.bon_etat && (
+                        <p className="rounded border border-[#5E7B3A] bg-[#5E7B3A]/12 p-3 text-sm font-semibold text-[#3D5223]">
+                          Déjà contrôlé en bon état aujourd&apos;hui. Vous pouvez uniquement signaler une panne si un défaut est apparu.
+                        </p>
+                      )}
+                      <div
+                        className={`grid gap-4 ${
+                          selectedTodayCtrl?.bon_etat ? "grid-cols-1" : "grid-cols-2"
+                        }`}
                       >
-                        <CheckCircle2 className="mx-auto mb-1 h-6 w-6" />
-                        Bon état
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowFaultForm(true)}
-                        className="min-h-[84px] rounded-[6px] border-[1.5px] border-[#14232B] bg-[#C8553D] text-lg font-bold text-white shadow-[3px_3px_0_#14232B]"
-                      >
-                        <AlertTriangle className="mx-auto mb-1 h-6 w-6" />
-                        En panne
-                      </button>
+                        {!selectedTodayCtrl?.bon_etat && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => submitControle(true)}
+                            className="min-h-[84px] rounded-[6px] border-[1.5px] border-[#14232B] bg-[#5E7B3A] text-lg font-bold text-white shadow-[3px_3px_0_#14232B] disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="mx-auto mb-1 h-6 w-6" />
+                            Bon état
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowFaultForm(true)}
+                          className="min-h-[84px] rounded-[6px] border-[1.5px] border-[#14232B] bg-[#C8553D] text-lg font-bold text-white shadow-[3px_3px_0_#14232B]"
+                        >
+                          <AlertTriangle className="mx-auto mb-1 h-6 w-6" />
+                          {selectedTodayCtrl?.bon_etat
+                            ? "Signaler une panne"
+                            : "En panne"}
+                        </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -848,24 +984,39 @@ export function TechnicienApp({
                         placeholder="Précisez la panne constatée..."
                         className="w-full rounded-[6px] border-[1.5px] border-[#14232B] bg-[#F6F1E7] p-3 text-base"
                       />
-                      <button
-                        type="button"
-                        disabled={
-                          busy ||
-                          (diagChips.length === 0 &&
-                            diagText.trim().length < 3)
-                        }
-                        onClick={() => submitControle(false)}
-                        className="btn-sfax-primary w-full py-3 text-base"
-                      >
-                        Envoyer la réclamation
-                      </button>
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowFaultForm(false);
+                            setDiagChips([]);
+                            setDiagText("");
+                          }}
+                          className="btn-sfax-outline px-4 py-3 text-base"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          type="button"
+                          disabled={
+                            busy ||
+                            [...diagChips, diagText.trim()]
+                              .filter(Boolean)
+                              .join(" — ").length < 3
+                          }
+                          onClick={() => submitControle(false)}
+                          className="btn-sfax-primary flex-1 py-3 text-base"
+                        >
+                          Envoyer la réclamation
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {/* T3 · EXÉCUTION DE LA MISSION (Multi-missions + Camion visible!) */}
           {tab === "T3" && (

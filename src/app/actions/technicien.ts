@@ -75,10 +75,43 @@ export async function enregistrerControleJournalierAction(input: {
 
   if (!velo) return { ok: false, error: `Vélo ${serial} introuvable.` };
   if (velo.etat === "LOUE") {
-    return { ok: false, error: "Ce vélo est actuellement en cours de location." };
+    return {
+      ok: false,
+      error: "Contrôle impossible : ce vélo est actuellement en cours de location.",
+    };
   }
   if (velo.etat === "REFORME") {
-    return { ok: false, error: "Ce vélo est réformé et hors service." };
+    return {
+      ok: false,
+      error: "Contrôle impossible : ce vélo est réformé et hors service.",
+    };
+  }
+  if (velo.etat === "EN_REPARATION") {
+    return {
+      ok: false,
+      error: "Contrôle impossible : ce vélo est déjà en cours de réparation.",
+    };
+  }
+  if (velo.etat === "EN_PANNE") {
+    return {
+      ok: false,
+      error: "Contrôle impossible : ce vélo est déjà signalé en panne.",
+    };
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: existingCtrl } = await supabase
+    .from("controles_journaliers")
+    .select("id_controle, bon_etat")
+    .eq("num_serie", serial)
+    .eq("date_controle", today)
+    .maybeSingle();
+
+  if (existingCtrl && input.bonEtat) {
+    return {
+      ok: false,
+      error: "Ce vélo a déjà été contrôlé en bon état aujourd'hui.",
+    };
   }
 
   let idReclamation: number | null = null;
@@ -100,13 +133,17 @@ export async function enregistrerControleJournalierAction(input: {
     if (recErr) return { ok: false, error: recErr.message };
     idReclamation = rec.id_reclamation;
 
-    await supabase
+    const { error: bikeErr } = await supabase
       .from("velos")
       .update({ etat: "EN_PANNE" })
       .eq("num_serie", serial);
+
+    if (bikeErr) {
+      await supabase.from("reclamations").delete().eq("id_reclamation", idReclamation);
+      return { ok: false, error: bikeErr.message };
+    }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
   const { error: ctrlErr } = await supabase
     .from("controles_journaliers")
     .upsert(
@@ -120,7 +157,13 @@ export async function enregistrerControleJournalierAction(input: {
       { onConflict: "num_serie,date_controle" }
     );
 
-  if (ctrlErr) return { ok: false, error: ctrlErr.message };
+  if (ctrlErr) {
+    if (idReclamation !== null) {
+      await supabase.from("velos").update({ etat: "DISPONIBLE" }).eq("num_serie", serial);
+      await supabase.from("reclamations").delete().eq("id_reclamation", idReclamation);
+    }
+    return { ok: false, error: ctrlErr.message };
+  }
 
   if (!input.bonEtat) {
     await broadcastVelosfEvent({
