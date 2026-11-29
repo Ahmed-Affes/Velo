@@ -12,6 +12,9 @@ import {
   Trash2,
   CreditCard,
   UserCheck,
+  Eye,
+  X,
+  Clock,
 } from "lucide-react";
 import type {
   Utilisateur,
@@ -26,6 +29,9 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import {
   formatDate,
   formatDateTime,
+  formatDateTimeSeconds,
+  formatTime,
+  formatDurationMinutes,
   formatDT,
   formatElapsedSince,
   formatTunisianPhoneInput,
@@ -589,6 +595,7 @@ export function LocationsView({
   const [tab, setTab] = useState<"EN_COURS" | "HISTORIQUE" | "GARANTIES">(
     "EN_COURS"
   );
+  const [detailLoc, setDetailLoc] = useState<LocationRow | null>(null);
 
   const enCours = locations.filter((l) => !l.date_heure_fin);
   const historique = locations.filter((l) => Boolean(l.date_heure_fin));
@@ -640,6 +647,7 @@ export function LocationsView({
               <tr>
                 <th className="p-3.5">Carte</th>
                 <th className="p-3.5">Usager</th>
+                <th className="p-3.5">Durée choisie</th>
                 <th className="p-3.5">Émission</th>
                 <th className="p-3.5">Garantie</th>
               </tr>
@@ -656,6 +664,14 @@ export function LocationsView({
                     </td>
                     <td className="p-3.5">
                       {u?.prenom} {u?.nom} ({u?.cin})
+                      {u?.tel && (
+                        <span className="block font-mono-sfax text-xs text-[#0E5A6B]">
+                          {u.tel}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3.5 font-mono-sfax text-sm font-semibold">
+                      {formatDurationMinutes(g.duree_location_min)}
                     </td>
                     <td className="p-3.5 font-mono-sfax text-sm">
                       {formatDateTime(g.date_emission)}
@@ -685,9 +701,10 @@ export function LocationsView({
                 <th className="p-3.5">ID</th>
                 <th className="p-3.5">Usager</th>
                 <th className="p-3.5">Vélo</th>
-                <th className="p-3.5">Départ</th>
-                <th className="p-3.5">Arrivée</th>
-                <th className="p-3.5">Durée / Début</th>
+                <th className="p-3.5">Trajet (Départ → Arrivée)</th>
+                <th className="p-3.5">Durée choisie / Retour prévu</th>
+                <th className="p-3.5">Temps écoulé / Horaires</th>
+                <th className="p-3.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E3D9C6]">
@@ -695,45 +712,139 @@ export function LocationsView({
                 const u = utilisateurs.find(
                   (x) => x.id_utilisateur === l.id_utilisateur
                 );
-                const over24h =
-                  !l.date_heure_fin &&
-                  Date.now() - new Date(l.date_heure_debut).getTime() >
-                    24 * 3600 * 1000;
+                const carteOcc = l.num_carte_courte_duree
+                  ? cartesCourteDuree.find(
+                      (c) => c.num_carte === l.num_carte_courte_duree
+                    )
+                  : undefined;
+                const departNom =
+                  stations.find((s) => s.id_station === l.id_station_depart)
+                    ?.nom ?? `Station #${l.id_station_depart}`;
+                const arriveeNom = l.id_station_arrivee_reelle
+                  ? stations.find(
+                      (s) => s.id_station === l.id_station_arrivee_reelle
+                    )?.nom
+                  : null;
+                const prevueNom = l.id_station_destination_prevue
+                  ? stations.find(
+                      (s) => s.id_station === l.id_station_destination_prevue
+                    )?.nom
+                  : null;
+
+                const startMs = new Date(l.date_heure_debut).getTime();
+                const endMs = l.date_heure_fin
+                  ? new Date(l.date_heure_fin).getTime()
+                  : Date.now();
+                const elapsedMin = Math.max(0, Math.floor((endMs - startMs) / 60000));
+                const chosenMin = carteOcc?.duree_location_min ?? null;
+                const expectedReturnDate = chosenMin
+                  ? new Date(startMs + chosenMin * 60000)
+                  : null;
+                const lateMin =
+                  chosenMin !== null && elapsedMin > chosenMin
+                    ? elapsedMin - chosenMin
+                    : 0;
+                const over24h = !l.date_heure_fin && endMs - startMs > 24 * 3600 * 1000;
+
                 return (
-                  <tr key={l.id_location}>
-                    <td className="p-3.5 font-mono-sfax">#{l.id_location}</td>
-                    <td className="p-3.5">
-                      {u?.prenom} {u?.nom}{" "}
-                      <span className="ml-1 rounded border border-[#14232B] px-1.5 py-0.5 font-mono-sfax text-xs">
-                        {u?.type_utilisateur}
-                      </span>
-                    </td>
-                    <td className="p-3.5 font-mono-sfax font-semibold">
-                      {l.num_serie}
+                  <tr key={l.id_location} className="hover:bg-[#F6F1E7]/60">
+                    <td className="p-3.5 font-mono-sfax font-bold">
+                      #{l.id_location}
                     </td>
                     <td className="p-3.5">
-                      {
-                        stations.find(
-                          (s) => s.id_station === l.id_station_depart
-                        )?.nom
-                      }
-                    </td>
-                    <td className="p-3.5">
-                      {l.id_station_arrivee_reelle
-                        ? stations.find(
-                            (s) => s.id_station === l.id_station_arrivee_reelle
-                          )?.nom
-                        : "—"}
-                    </td>
-                    <td className="p-3.5 font-mono-sfax text-sm">
-                      {l.date_heure_fin
-                        ? formatDateTime(l.date_heure_fin)
-                        : formatElapsedSince(l.date_heure_debut)}
-                      {over24h && (
-                        <span className="ml-2 inline-flex items-center gap-1 font-bold text-[#C8553D]">
-                          <ShieldAlert className="h-4 w-4" /> &gt; 24h
+                      <div>
+                        <span className="font-medium">
+                          {u?.prenom} {u?.nom}
+                        </span>{" "}
+                        <span className="ml-1 rounded border border-[#14232B] px-1.5 py-0.5 font-mono-sfax text-xs">
+                          {u?.type_utilisateur}
+                        </span>
+                      </div>
+                      {u && (
+                        <span className="block font-mono-sfax text-xs text-[#0E5A6B]">
+                          {u.tel} · CIN {u.cin}
                         </span>
                       )}
+                    </td>
+                    <td className="p-3.5">
+                      <span className="font-mono-sfax font-semibold">
+                        {l.num_serie}
+                      </span>
+                      {l.velo_restitue_en_mauvais_etat && (
+                        <span className="mt-1 block w-fit rounded bg-[#C8553D] px-2 py-0.5 font-mono-sfax text-[10px] font-semibold text-white">
+                          Endommagé au retour
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3.5 text-sm">
+                      <p className="font-medium">{departNom}</p>
+                      {arriveeNom ? (
+                        <p className="text-xs font-semibold text-[#5E7B3A]">
+                          → Arrivée : {arriveeNom}
+                        </p>
+                      ) : prevueNom ? (
+                        <p className="text-xs text-[#0E5A6B]">
+                          → Prévue : {prevueNom}
+                        </p>
+                      ) : (
+                        <p className="text-xs text-[#14232B]/55">
+                          → Destination libre
+                        </p>
+                      )}
+                    </td>
+                    <td className="p-3.5 text-sm">
+                      {chosenMin !== null && expectedReturnDate ? (
+                        <div className="space-y-0.5">
+                          <p className="font-mono-sfax font-bold text-[#0E5A6B]">
+                            {formatDurationMinutes(chosenMin)}
+                          </p>
+                          <p className="font-mono-sfax text-xs text-[#14232B]/75">
+                            Retour prévu : {formatTime(expectedReturnDate)}
+                          </p>
+                          {lateMin > 0 && (
+                            <span className="inline-block rounded bg-[#C8553D]/15 px-1.5 py-0.5 font-mono-sfax text-xs font-bold text-[#9B3925]">
+                              Retard +{formatDurationMinutes(lateMin)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="font-mono-sfax text-xs text-[#14232B]/70">
+                          Abonné (carte #{l.num_carte_adhesion ?? "—"})
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3.5 font-mono-sfax text-sm">
+                      <div>
+                        {l.date_heure_fin ? (
+                          <span className="font-semibold">
+                            Durée : {formatDurationMinutes(elapsedMin)}
+                          </span>
+                        ) : (
+                          <span className="font-semibold">
+                            {formatElapsedSince(l.date_heure_debut)}
+                          </span>
+                        )}
+                        {over24h && (
+                          <span className="ml-2 inline-flex items-center gap-1 font-bold text-[#C8553D]">
+                            <ShieldAlert className="h-4 w-4" /> &gt; 24h
+                          </span>
+                        )}
+                      </div>
+                      <span className="block text-xs text-[#14232B]/70">
+                        Début : {formatDateTime(l.date_heure_debut)}
+                        {l.date_heure_fin
+                          ? ` · Fin : ${formatTime(l.date_heure_fin)}`
+                          : ""}
+                      </span>
+                    </td>
+                    <td className="p-3.5">
+                      <button
+                        type="button"
+                        onClick={() => setDetailLoc(l)}
+                        className="inline-flex items-center gap-1 rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-1.5 text-xs font-semibold hover:bg-[#E3D9C6]"
+                      >
+                        <Eye className="h-3.5 w-3.5" /> Détails
+                      </button>
                     </td>
                   </tr>
                 );
@@ -743,6 +854,179 @@ export function LocationsView({
           )}
         </div>
       )}
+
+      {/* Modale Détails d'une Location */}
+      {detailLoc && (() => {
+        const u = utilisateurs.find(
+          (x) => x.id_utilisateur === detailLoc.id_utilisateur
+        );
+        const carteOcc = detailLoc.num_carte_courte_duree
+          ? cartesCourteDuree.find(
+              (c) => c.num_carte === detailLoc.num_carte_courte_duree
+            )
+          : undefined;
+        const departNom =
+          stations.find((s) => s.id_station === detailLoc.id_station_depart)
+            ?.nom ?? `Station #${detailLoc.id_station_depart}`;
+        const prevueNom = detailLoc.id_station_destination_prevue
+          ? stations.find(
+              (s) => s.id_station === detailLoc.id_station_destination_prevue
+            )?.nom
+          : null;
+        const arriveeNom = detailLoc.id_station_arrivee_reelle
+          ? stations.find(
+              (s) => s.id_station === detailLoc.id_station_arrivee_reelle
+            )?.nom
+          : null;
+
+        const startMs = new Date(detailLoc.date_heure_debut).getTime();
+        const endMs = detailLoc.date_heure_fin
+          ? new Date(detailLoc.date_heure_fin).getTime()
+          : Date.now();
+        const elapsedMin = Math.max(0, Math.floor((endMs - startMs) / 60000));
+        const chosenMin = carteOcc?.duree_location_min ?? null;
+        const expectedReturn = chosenMin
+          ? new Date(startMs + chosenMin * 60000)
+          : null;
+        const lateMin =
+          chosenMin !== null && elapsedMin > chosenMin
+            ? elapsedMin - chosenMin
+            : 0;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14232B]/55 p-4">
+            <div className="card-sfax max-h-[90vh] w-full max-w-2xl overflow-y-auto p-6 space-y-5">
+              <div className="flex items-center justify-between border-b border-[#E3D9C6] pb-3">
+                <div>
+                  <span className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
+                    Détails Location · {detailLoc.date_heure_fin ? "Terminée" : "En cours"}
+                  </span>
+                  <h3 className="text-2xl font-bold">
+                    Location #{detailLoc.id_location} — {detailLoc.num_serie}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDetailLoc(null)}
+                  className="rounded p-1 hover:bg-[#E3D9C6]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-[6px] border border-[#14232B] bg-[#F6F1E7] p-4 space-y-1">
+                  <p className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
+                    Usager
+                  </p>
+                  <p className="text-base font-bold">
+                    {u?.prenom} {u?.nom} ({u?.type_utilisateur})
+                  </p>
+                  <p className="font-mono-sfax text-sm text-[#14232B]/80">
+                    CIN : {u?.cin ?? "—"} · Tél : {u?.tel ?? "—"}
+                  </p>
+                  <p className="font-mono-sfax text-xs text-[#0E5A6B]">
+                    {detailLoc.num_carte_courte_duree
+                      ? `Carte courte durée #${detailLoc.num_carte_courte_duree}`
+                      : `Carte d'adhésion #${detailLoc.num_carte_adhesion ?? "—"}`}
+                  </p>
+                </div>
+
+                <div className="rounded-[6px] border border-[#14232B] bg-[#F6F1E7] p-4 space-y-1">
+                  <p className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
+                    Temps &amp; Durée
+                  </p>
+                  <p className="inline-flex items-center gap-1.5 font-mono-sfax text-sm font-bold">
+                    <Clock className="h-4 w-4 text-[#0E5A6B]" />
+                    {chosenMin !== null
+                      ? `Durée choisie : ${formatDurationMinutes(chosenMin)}`
+                      : "Durée libre (Abonné)"}
+                  </p>
+                  <p className="font-mono-sfax text-xs">
+                    Début : {formatDateTimeSeconds(detailLoc.date_heure_debut)}
+                  </p>
+                  {expectedReturn && (
+                    <p className="font-mono-sfax text-xs">
+                      Retour prévu : {formatDateTimeSeconds(expectedReturn)}
+                    </p>
+                  )}
+                  <p className="font-mono-sfax text-xs">
+                    {detailLoc.date_heure_fin
+                      ? `Fin réelle : ${formatDateTimeSeconds(detailLoc.date_heure_fin)} (${formatDurationMinutes(elapsedMin)})`
+                      : `Temps écoulé : ${formatDurationMinutes(elapsedMin)}`}
+                  </p>
+                  {lateMin > 0 && (
+                    <p className="font-mono-sfax text-xs font-bold text-[#C8553D]">
+                      Dépassement : +{formatDurationMinutes(lateMin)}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-[6px] border border-[#E3D9C6] bg-[#FFFDF8] p-4 space-y-1.5">
+                <p className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
+                  Trajet &amp; État du vélo
+                </p>
+                <p className="text-sm">
+                  <strong>Départ :</strong> {departNom}
+                </p>
+                {prevueNom && (
+                  <p className="text-sm">
+                    <strong>Destination prévue :</strong> {prevueNom}
+                  </p>
+                )}
+                <p className="text-sm">
+                  <strong>Arrivée réelle :</strong> {arriveeNom ?? "En cours"}
+                </p>
+                {detailLoc.date_heure_fin && (
+                  <p className="text-sm">
+                    <strong>État au retour :</strong>{" "}
+                    <span
+                      className={
+                        detailLoc.velo_restitue_en_mauvais_etat
+                          ? "font-semibold text-[#C8553D]"
+                          : "font-semibold text-[#5E7B3A]"
+                      }
+                    >
+                      {detailLoc.velo_restitue_en_mauvais_etat
+                        ? "Restitué endommagé"
+                        : "Bon état"}
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {carteOcc && (
+                <div className="rounded-[6px] border border-[#14232B] bg-[#F6F1E7] p-4 space-y-1.5">
+                  <p className="font-mono-sfax text-xs uppercase text-[#0E5A6B]">
+                    Paiement &amp; Garantie
+                  </p>
+                  <div className="grid gap-2 font-mono-sfax text-sm sm:grid-cols-3">
+                    <div>
+                      <span className="block text-xs text-[#14232B]/70">Frais</span>
+                      <strong>{formatDT(Number(carteOcc.frais_exploitation))}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-xs text-[#14232B]/70">Garantie</span>
+                      <strong>{formatDT(Number(carteOcc.montant_garantie))}</strong>
+                    </div>
+                    <div>
+                      <span className="block text-xs text-[#14232B]/70">Retenue / Statut</span>
+                      <strong>
+                        {formatDT(Number(carteOcc.retenue))} ·{" "}
+                        {carteOcc.garantie_restituee ? "Restituée" : "En attente"}
+                      </strong>
+                    </div>
+                  </div>
+                  <p className="font-mono-sfax text-xs text-[#14232B]/75">
+                    Mode : {carteOcc.mode_paiement} · Réf : {carteOcc.reference_paiement}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
