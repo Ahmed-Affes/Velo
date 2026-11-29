@@ -98,49 +98,49 @@ const NAV_GROUPS: {
   title: string;
   items: { id: AdminRoute; label: string; Icon: typeof LayoutDashboard }[];
 }[] = [
-  {
-    title: "Pilotage",
-    items: [
-      { id: "R1", label: "Tableau de bord", Icon: LayoutDashboard },
-      { id: "R12", label: "Mouvements", Icon: TrendingUp },
-    ],
-  },
-  {
-    title: "Parc",
-    items: [
-      { id: "R3", label: "Vélos", Icon: Bike },
-      { id: "R2", label: "Stations", Icon: MapPin },
-      { id: "R6", label: "Fournisseurs", Icon: Building2 },
-      { id: "R7", label: "Types & entrepôts", Icon: Tags },
-    ],
-  },
-  {
-    title: "Maintenance",
-    items: [
-      { id: "R9", label: "Réclamations", Icon: AlertCircle },
-      { id: "R11", label: "Réparations", Icon: Wrench },
-    ],
-  },
-  {
-    title: "Logistique",
-    items: [
-      { id: "R13", label: "Itinéraires", Icon: Route },
-      { id: "R14", label: "Ordres de mission", Icon: ClipboardList },
-      { id: "R15", label: "Camions", Icon: Truck },
-    ],
-  },
-  {
-    title: "Clients",
-    items: [
-      { id: "R16", label: "Abonnés & cartes", Icon: Users },
-      { id: "R17", label: "Locations", Icon: History },
-    ],
-  },
-  {
-    title: "Équipe",
-    items: [{ id: "R18", label: "Personnel", Icon: UserCog }],
-  },
-];
+    {
+      title: "Pilotage",
+      items: [
+        { id: "R1", label: "Tableau de bord", Icon: LayoutDashboard },
+        { id: "R12", label: "Mouvements", Icon: TrendingUp },
+      ],
+    },
+    {
+      title: "Parc",
+      items: [
+        { id: "R3", label: "Vélos", Icon: Bike },
+        { id: "R2", label: "Stations", Icon: MapPin },
+        { id: "R6", label: "Fournisseurs", Icon: Building2 },
+        { id: "R7", label: "Types & entrepôts", Icon: Tags },
+      ],
+    },
+    {
+      title: "Maintenance",
+      items: [
+        { id: "R9", label: "Réclamations", Icon: AlertCircle },
+        { id: "R11", label: "Réparations", Icon: Wrench },
+      ],
+    },
+    {
+      title: "Logistique",
+      items: [
+        { id: "R13", label: "Itinéraires", Icon: Route },
+        { id: "R14", label: "Ordres de mission", Icon: ClipboardList },
+        { id: "R15", label: "Camions", Icon: Truck },
+      ],
+    },
+    {
+      title: "Clients",
+      items: [
+        { id: "R16", label: "Abonnés & cartes", Icon: Users },
+        { id: "R17", label: "Locations", Icon: History },
+      ],
+    },
+    {
+      title: "Équipe",
+      items: [{ id: "R18", label: "Personnel", Icon: UserCog }],
+    },
+  ];
 
 const ROUTE_LABELS: Record<AdminRoute, string> = {
   R1: "Pilotage / Tableau de bord",
@@ -355,11 +355,10 @@ export function AdminShell({
                       key={id}
                       type="button"
                       onClick={() => setRoute(id)}
-                      className={`flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-sm font-medium transition-colors ${
-                        active
+                      className={`flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-sm font-medium transition-colors ${active
                           ? "bg-[#F0A42B] font-semibold text-[#14232B]"
                           : "text-[#FFFDF8]/90 hover:bg-[#14232B]/25"
-                      }`}
+                        }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span>{label}</span>

@@ -23,3 +23,5 @@ BEGIN
     END;
   END LOOP;
 END $$;
+
+NOTIFY pgrst, 'reload schema';

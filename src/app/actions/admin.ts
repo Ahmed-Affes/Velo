@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { broadcastVelosfEvent } from "@/lib/realtime-server";
+import { simulateAndValidateItinerary } from "@/lib/itinerary";
 import type { MotifReforme, RolePersonnel } from "@/lib/supabase/types";
 
 export async function getAdminBootstrapAction() {
@@ -993,66 +994,19 @@ export async function createItineraireEtMissionAction(input: {
     truckCap = resCheck.truckCap;
   }
 
-  // Simulation étape par étape : vérifie qu'aucune station ne passe < 0 ou > capacité
+  // Simulation étape par étape : vérifie stock, capacité camion et interdit PRENDRE + DEPOSER sur la même station
   const { data: stationsRows } = await supabase
     .from("stations")
     .select("id_station, nom, capacite, nb_velos_actuel");
-  const stationMap = new Map(
-    (stationsRows ?? []).map((s) => [s.id_station, { ...s }])
+  const { stepErrors, taken, dropped } = simulateAndValidateItinerary(
+    stationsRows ?? [],
+    input.etapes,
+    truckCap
   );
 
-  let truckLoad = 0;
-
-  for (let i = 0; i < input.etapes.length; i++) {
-    const step = input.etapes[i];
-    const st = stationMap.get(step.idStation);
-    if (!st) {
-      return { ok: false, error: `Étape ${i + 1} : station introuvable.` };
-    }
-    if (step.nbVelos <= 0) {
-      return { ok: false, error: `Étape ${i + 1} : quantité invalide.` };
-    }
-
-    if (step.action === "PRENDRE") {
-      if (st.nb_velos_actuel < step.nbVelos) {
-        return {
-          ok: false,
-          error: `Étape ${i + 1} (${st.nom}) : impossible de prendre ${step.nbVelos} vélo(s), seulement ${st.nb_velos_actuel}/${st.capacite} disponible(s).`,
-        };
-      }
-      if (truckLoad + step.nbVelos > truckCap) {
-        return {
-          ok: false,
-          error: `Étape ${i + 1} : capacité du camion (${truckCap} vélos) dépassée.`,
-        };
-      }
-      st.nb_velos_actuel -= step.nbVelos;
-      truckLoad += step.nbVelos;
-    } else {
-      const freeSlots = st.capacite - st.nb_velos_actuel;
-      if (freeSlots < step.nbVelos) {
-        return {
-          ok: false,
-          error: `Étape ${i + 1} (${st.nom}) : impossible de déposer ${step.nbVelos} vélo(s), seulement ${freeSlots} place(s) libre(s) (${st.nb_velos_actuel}/${st.capacite}).`,
-        };
-      }
-      if (truckLoad < step.nbVelos) {
-        return {
-          ok: false,
-          error: `Étape ${i + 1} (${st.nom}) : le camion n'a que ${truckLoad} vélo(s) à bord pour un dépôt de ${step.nbVelos}.`,
-        };
-      }
-      st.nb_velos_actuel += step.nbVelos;
-      truckLoad -= step.nbVelos;
-    }
+  if (stepErrors.length > 0) {
+    return { ok: false, error: stepErrors[0] };
   }
-
-  const taken = input.etapes
-    .filter((e) => e.action === "PRENDRE")
-    .reduce((acc, e) => acc + e.nbVelos, 0);
-  const dropped = input.etapes
-    .filter((e) => e.action === "DEPOSER")
-    .reduce((acc, e) => acc + e.nbVelos, 0);
 
   if (!input.brouillon && taken !== dropped) {
     return {

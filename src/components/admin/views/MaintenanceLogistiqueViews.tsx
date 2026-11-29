@@ -28,6 +28,11 @@ import { SfaxMap } from "@/components/ui/SfaxMap";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { formatDate, isValidPlate } from "@/lib/format";
 import {
+  buildDefaultItinerarySteps,
+  simulateAndValidateItinerary,
+  type ItineraryStepInput,
+} from "@/lib/itinerary";
+import {
   planifierReparationAction,
   rouvrirReparationAction,
   createItineraireEtMissionAction,
@@ -385,27 +390,10 @@ export function ItinerairesView({
   onDone: () => Promise<void>;
 }) {
   const [dateIt, setDateIt] = useState(new Date().toISOString().slice(0, 10));
-  const [etapes, setEtapes] = useState(
+  const [etapes, setEtapes] = useState<ItineraryStepInput[]>(
     initialEtapes && initialEtapes.length > 0
       ? initialEtapes
-      : stations.length > 0
-      ? [
-          {
-            action: "PRENDRE" as const,
-            idStation:
-              stations.find((s) => s.nb_velos_actuel > 0)?.id_station ??
-              stations[0].id_station,
-            nbVelos: 2,
-          },
-          {
-            action: "DEPOSER" as const,
-            idStation:
-              stations.find((s) => s.nb_velos_actuel < s.capacite)?.id_station ??
-              stations[0].id_station,
-            nbVelos: 2,
-          },
-        ]
-      : []
+      : buildDefaultItinerarySteps(stations)
   );
   const [techMat, setTechMat] = useState<number>(
     personnel.find((p) => p.role === "TECHNICIEN" && p.actif)?.matricule ?? 0
@@ -415,58 +403,18 @@ export function ItinerairesView({
   );
   const [err, setErr] = useState<string | null>(null);
 
-  // Simulation en direct étape par étape (empêche de prendre sur 0/24 ou déposer sur 16/16)
-  const simStations = new Map(
-    stations.map((s) => [s.id_station, { ...s }])
-  );
-  let simTruckLoad = 0;
   const selectedCamion = camions.find(
     (c) => c.immatriculation === camionImm
   );
   const truckCap = selectedCamion?.capacite ?? 99;
-  const stepErrors: string[] = [];
-
-  etapes.forEach((et, idx) => {
-    const st = simStations.get(et.idStation);
-    if (!st) return;
-    if (et.action === "PRENDRE") {
-      if (st.nb_velos_actuel < et.nbVelos) {
-        stepErrors.push(
-          `Étape #${idx + 1} (${st.nom}) : impossible de prendre ${et.nbVelos} vélo(s), seulement ${st.nb_velos_actuel}/${st.capacite} disponible(s).`
-        );
-      } else if (simTruckLoad + et.nbVelos > truckCap) {
-        stepErrors.push(
-          `Étape #${idx + 1} : le camion (${truckCap} places) ne peut pas charger ${simTruckLoad + et.nbVelos} vélos.`
-        );
-      } else {
-        st.nb_velos_actuel -= et.nbVelos;
-        simTruckLoad += et.nbVelos;
-      }
-    } else {
-      const freeSlots = st.capacite - st.nb_velos_actuel;
-      if (freeSlots < et.nbVelos) {
-        stepErrors.push(
-          `Étape #${idx + 1} (${st.nom}) : impossible de déposer ${et.nbVelos} vélo(s), seulement ${freeSlots} place(s) libre(s) (${st.nb_velos_actuel}/${st.capacite}).`
-        );
-      } else if (simTruckLoad < et.nbVelos) {
-        stepErrors.push(
-          `Étape #${idx + 1} (${st.nom}) : le camion ne contient que ${simTruckLoad} vélo(s) à ce moment.`
-        );
-      } else {
-        st.nb_velos_actuel += et.nbVelos;
-        simTruckLoad -= et.nbVelos;
-      }
-    }
-  });
-
-  const taken = etapes
-    .filter((e) => e.action === "PRENDRE")
-    .reduce((a, b) => a + b.nbVelos, 0);
-  const dropped = etapes
-    .filter((e) => e.action === "DEPOSER")
-    .reduce((a, b) => a + b.nbVelos, 0);
-  const balanced = etapes.length > 0 && taken === dropped;
-  const isRouteValid = balanced && stepErrors.length === 0;
+  const {
+    simStations,
+    stepErrors,
+    conflictingStepIndices,
+    taken,
+    dropped,
+    isRouteValid,
+  } = simulateAndValidateItinerary(stations, etapes, truckCap);
 
   return (
     <div className="space-y-6">
@@ -504,14 +452,22 @@ export function ItinerairesView({
             <button
               type="button"
               onClick={() =>
-                setEtapes((prev) => [
-                  ...prev,
-                  {
-                    action: "DEPOSER",
-                    idStation: stations[0]?.id_station ?? 0,
-                    nbVelos: 1,
-                  },
-                ])
+                setEtapes((prev) => {
+                  const usedForTake = new Set(
+                    prev.filter((e) => e.action === "PRENDRE").map((e) => e.idStation)
+                  );
+                  const nextStation =
+                    stations.find((s) => !usedForTake.has(s.id_station)) ??
+                    stations[0];
+                  return [
+                    ...prev,
+                    {
+                      action: "DEPOSER",
+                      idStation: nextStation?.id_station ?? 0,
+                      nbVelos: 1,
+                    },
+                  ];
+                })
               }
               className="btn-sfax-outline inline-flex items-center gap-1 px-3 py-1.5 text-xs"
             >
@@ -526,10 +482,19 @@ export function ItinerairesView({
                 : "Aucune étape ajoutée."}
             </p>
           ) : (
-          etapes.map((et, idx) => (
+          etapes.map((et, idx) => {
+            const hasConflict = conflictingStepIndices.has(idx);
+            const oppositeAction = et.action === "PRENDRE" ? "DEPOSER" : "PRENDRE";
+            const oppositeLabel =
+              oppositeAction === "PRENDRE" ? "Prendre" : "Déposer";
+            return (
             <div
               key={idx}
-              className="flex flex-wrap items-center gap-2 rounded border border-[#14232B] bg-[#F6F1E7] p-3"
+              className={`flex flex-wrap items-center gap-2 rounded border p-3 ${
+                hasConflict
+                  ? "border-[#C8553D] bg-[#C8553D]/10"
+                  : "border-[#14232B] bg-[#F6F1E7]"
+              }`}
             >
               <span className="font-mono-sfax text-sm font-bold">
                 #{idx + 1}
@@ -557,11 +522,24 @@ export function ItinerairesView({
                 }}
                 className="flex-1 rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
               >
-                {stations.map((s) => (
-                  <option key={s.id_station} value={s.id_station}>
-                    {s.nom} ({s.nb_velos_actuel}/{s.capacite})
-                  </option>
-                ))}
+                {stations.map((s) => {
+                  const usedWithOpposite = etapes.some(
+                    (other, otherIdx) =>
+                      otherIdx !== idx &&
+                      other.idStation === s.id_station &&
+                      other.action === oppositeAction
+                  );
+                  return (
+                    <option
+                      key={s.id_station}
+                      value={s.id_station}
+                      disabled={usedWithOpposite && s.id_station !== et.idStation}
+                    >
+                      {s.nom} ({s.nb_velos_actuel}/{s.capacite})
+                      {usedWithOpposite ? ` — déjà en ${oppositeLabel}` : ""}
+                    </option>
+                  );
+                })}
               </select>
               <input
                 type="number"
@@ -585,7 +563,8 @@ export function ItinerairesView({
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
-          ))
+            );
+          })
           )}
 
           <div
@@ -1173,55 +1152,100 @@ export function CamionsView({
           setKilometrage(0);
           await onRefresh();
         }}
-        className="card-sfax grid gap-3 p-4 md:grid-cols-6"
+        className="card-sfax grid items-end gap-3 p-4 md:grid-cols-6"
       >
-        <input
-          type="text"
-          placeholder="XXX TUN XXXX"
-          value={plate}
-          disabled={Boolean(editing)}
-          onChange={(e) => setPlate(e.target.value.toUpperCase())}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm disabled:opacity-60"
-        />
-        <input
-          type="text"
-          placeholder="Modèle (ex. Renault Master)"
-          value={modele}
-          onChange={(e) => setModele(e.target.value)}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-        />
-        <input
-          type="number"
-          min={1}
-          placeholder="Capacité"
-          value={capacite}
-          onChange={(e) => setCapacite(Number(e.target.value))}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-        />
-        <input
-          type="number"
-          min={0}
-          placeholder="Kilométrage"
-          value={kilometrage}
-          onChange={(e) => setKilometrage(Number(e.target.value))}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-        />
-        <select
-          value={idEntrepot}
-          onChange={(e) => setIdEntrepot(Number(e.target.value))}
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-2 text-sm"
-        >
-          <option value={0}>Aucun entrepôt</option>
-          {entrepots.map((e) => (
-            <option key={e.id_entrepot} value={e.id_entrepot}>
-              {e.nom}
-            </option>
-          ))}
-        </select>
+        <div className="space-y-1">
+          <label
+            htmlFor="camion-plate"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Immatriculation
+          </label>
+          <input
+            id="camion-plate"
+            type="text"
+            placeholder="XXX TUN XXXX"
+            value={plate}
+            disabled={Boolean(editing)}
+            onChange={(e) => setPlate(e.target.value.toUpperCase())}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm disabled:opacity-60"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="camion-modele"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Modèle
+          </label>
+          <input
+            id="camion-modele"
+            type="text"
+            placeholder="Modèle (ex. Renault Master)"
+            value={modele}
+            onChange={(e) => setModele(e.target.value)}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="camion-capacite"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Capacité (vélos)
+          </label>
+          <input
+            id="camion-capacite"
+            type="number"
+            min={1}
+            placeholder="Capacité"
+            value={capacite}
+            onChange={(e) => setCapacite(Number(e.target.value))}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="camion-kilometrage"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Kilométrage (km)
+          </label>
+          <input
+            id="camion-kilometrage"
+            type="number"
+            min={0}
+            placeholder="Kilométrage"
+            value={kilometrage}
+            onChange={(e) => setKilometrage(Number(e.target.value))}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="camion-entrepot"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Entrepôt
+          </label>
+          <select
+            id="camion-entrepot"
+            value={idEntrepot}
+            onChange={(e) => setIdEntrepot(Number(e.target.value))}
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-2.5 py-2 text-sm"
+          >
+            <option value={0}>Aucun entrepôt</option>
+            {entrepots.map((e) => (
+              <option key={e.id_entrepot} value={e.id_entrepot}>
+                {e.nom}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="flex gap-2">
           <button
             type="submit"
