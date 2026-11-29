@@ -580,14 +580,23 @@ export function ItinerairesView({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-2xl font-bold">Créer un itinéraire</h2>
-        <input
-          type="date"
-          value={dateIt}
-          onChange={(e) => setDateIt(e.target.value)}
-          className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 font-mono-sfax text-sm"
-        />
+        <div className="space-y-1">
+          <label
+            htmlFor="itineraire-date"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Date de la mission
+          </label>
+          <input
+            id="itineraire-date"
+            type="date"
+            value={dateIt}
+            onChange={(e) => setDateIt(e.target.value)}
+            className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 font-mono-sfax text-sm"
+          />
+        </div>
       </div>
 
       {err && (
@@ -741,41 +750,59 @@ export function ItinerairesView({
           </div>
 
           <div className="grid gap-3 border-t border-dotted border-[#14232B] pt-3 md:grid-cols-2">
-            <select
-              value={techMat}
-              onChange={(e) => setTechMat(Number(e.target.value))}
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-            >
-              {personnel.filter((p) => p.role === "TECHNICIEN" && p.actif).length === 0 && (
-                <option value={0}>Aucun technicien actif</option>
-              )}
-              {personnel
-                .filter((p) => p.role === "TECHNICIEN" && p.actif)
-                .map((p) => (
-                  <option key={p.matricule} value={p.matricule}>
-                    {p.prenom} {p.nom} ({p.specialite})
+            <div className="space-y-1">
+              <label
+                htmlFor="itineraire-tech"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Technicien assigné
+              </label>
+              <select
+                id="itineraire-tech"
+                value={techMat}
+                onChange={(e) => setTechMat(Number(e.target.value))}
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+              >
+                {personnel.filter((p) => p.role === "TECHNICIEN" && p.actif).length === 0 && (
+                  <option value={0}>Aucun technicien actif</option>
+                )}
+                {personnel
+                  .filter((p) => p.role === "TECHNICIEN" && p.actif)
+                  .map((p) => (
+                    <option key={p.matricule} value={p.matricule}>
+                      {p.prenom} {p.nom} ({p.specialite})
+                    </option>
+                  ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="itineraire-camion"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Camion affecté
+              </label>
+              <select
+                id="itineraire-camion"
+                value={camionImm}
+                onChange={(e) => setCamionImm(e.target.value)}
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+              >
+                {camions.length === 0 && (
+                  <option value="">Aucun camion enregistré</option>
+                )}
+                {camions.map((c) => (
+                  <option
+                    key={c.immatriculation}
+                    value={c.immatriculation}
+                    disabled={!c.disponible}
+                  >
+                    {c.immatriculation} — {c.modele} (cap. {c.capacite})
+                    {!c.disponible ? " [Indispo]" : ""}
                   </option>
                 ))}
-            </select>
-            <select
-              value={camionImm}
-              onChange={(e) => setCamionImm(e.target.value)}
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-            >
-              {camions.length === 0 && (
-                <option value="">Aucun camion enregistré</option>
-              )}
-              {camions.map((c) => (
-                <option
-                  key={c.immatriculation}
-                  value={c.immatriculation}
-                  disabled={!c.disponible}
-                >
-                  {c.immatriculation} — {c.modele} (cap. {c.capacite})
-                  {!c.disponible ? " [Indispo]" : ""}
-                </option>
-              ))}
-            </select>
+              </select>
+            </div>
           </div>
 
           <div className="flex gap-3">

@@ -39,6 +39,40 @@ import {
   togglePersonnelActifAction,
 } from "@/app/actions/admin";
 
+const EXPIRATION_PRESETS = [
+  { label: "+1 mois", months: 1 },
+  { label: "+2 mois", months: 2 },
+  { label: "+3 mois", months: 3 },
+  { label: "+6 mois", months: 6 },
+  { label: "+1 an", months: 12 },
+];
+
+function computeExpiryIso(months: number): string {
+  const now = new Date();
+  const targetYear = now.getFullYear();
+  const targetMonth = now.getMonth() + months;
+  const lastDayOfTargetMonth = new Date(
+    targetYear,
+    targetMonth + 1,
+    0
+  ).getDate();
+  const clampedDay = Math.min(now.getDate(), lastDayOfTargetMonth);
+  const d = new Date(targetYear, targetMonth, clampedDay);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function getTomorrowIso(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export function AbonnesView({
   utilisateurs,
   cartesAdhesion,
@@ -59,11 +93,7 @@ export function AbonnesView({
   const [prenom, setPrenom] = useState("");
   const [cin, setCin] = useState("");
   const [tel, setTel] = useState("+216 ");
-  const [exp, setExp] = useState(() => {
-    const d = new Date();
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0, 10);
-  });
+  const [exp, setExp] = useState(() => computeExpiryIso(12));
   const [msg, setMsg] = useState<string | null>(null);
   const [createdPin, setCreatedPin] = useState<string | null>(null);
   const [hidePin, setHidePin] = useState(false);
@@ -231,47 +261,118 @@ export function AbonnesView({
       {showNew && (
         <form
           onSubmit={handleCreate}
-          className="card-sfax grid gap-4 p-5 md:grid-cols-3"
+          className="card-sfax grid items-end gap-4 p-5 md:grid-cols-3"
         >
-          <input
-            type="text"
-            placeholder="Nom"
-            value={nom}
-            onChange={(e) => setNom(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            placeholder="Prénom"
-            value={prenom}
-            onChange={(e) => setPrenom(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            placeholder="CIN (8 chiffres)"
-            value={cin}
-            onChange={(e) => setCin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-          />
-          <input
-            type="text"
-            value={tel}
-            onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-          />
-          <input
-            type="date"
-            value={exp}
-            onChange={(e) => setExp(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-          />
-          <button type="submit" className="btn-sfax-primary px-4 py-2 text-sm">
+          <div className="space-y-1">
+            <label
+              htmlFor="abonne-nom"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Nom
+            </label>
+            <input
+              id="abonne-nom"
+              type="text"
+              placeholder="Nom"
+              value={nom}
+              onChange={(e) => setNom(e.target.value)}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="abonne-prenom"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Prénom
+            </label>
+            <input
+              id="abonne-prenom"
+              type="text"
+              placeholder="Prénom"
+              value={prenom}
+              onChange={(e) => setPrenom(e.target.value)}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="abonne-cin"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              CIN (8 chiffres)
+            </label>
+            <input
+              id="abonne-cin"
+              type="text"
+              placeholder="CIN (8 chiffres)"
+              value={cin}
+              onChange={(e) => setCin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="abonne-tel"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Téléphone (+216 XX XXX XXX)
+            </label>
+            <input
+              id="abonne-tel"
+              type="text"
+              value={tel}
+              onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+            />
+          </div>
+          <div className="space-y-1.5 md:col-span-2">
+            <label
+              htmlFor="abonne-exp"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Date d&apos;expiration
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="abonne-exp"
+                type="date"
+                min={getTomorrowIso()}
+                value={exp}
+                onChange={(e) => setExp(e.target.value)}
+                required
+                className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+              />
+              <div className="flex flex-wrap gap-1.5">
+                {EXPIRATION_PRESETS.map((preset) => {
+                  const targetIso = computeExpiryIso(preset.months);
+                  const active = exp === targetIso;
+                  return (
+                    <button
+                      key={preset.months}
+                      type="button"
+                      onClick={() => setExp(targetIso)}
+                      className={`rounded border px-2.5 py-1.5 font-mono-sfax text-xs font-semibold transition-colors ${
+                        active
+                          ? "border-[#14232B] bg-[#0E5A6B] text-white"
+                          : "border-[#14232B] bg-[#F6F1E7] text-[#14232B] hover:bg-[#E3D9C6]"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <button
+            type="submit"
+            className="btn-sfax-primary px-4 py-2 text-sm md:col-span-3"
+          >
             Créer la carte d&apos;adhésion
           </button>
         </form>
@@ -798,62 +899,116 @@ export function PersonnelView({
       {showNew && (
         <form
           onSubmit={handleSave}
-          className="card-sfax grid gap-4 p-5 md:grid-cols-3"
+          className="card-sfax grid items-end gap-4 p-5 md:grid-cols-3"
         >
-          <input
-            type="number"
-            placeholder="Matricule"
-            value={matricule}
-            disabled={Boolean(editing)}
-            onChange={(e) => setMatricule(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm disabled:opacity-60"
-          />
-          <input
-            type="text"
-            placeholder="Nom"
-            value={nom}
-            onChange={(e) => setNom(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            placeholder="Prénom"
-            value={prenom}
-            onChange={(e) => setPrenom(e.target.value)}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-          />
-          <input
-            type="text"
-            value={tel}
-            onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
-            required
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-          />
-          {tab === "TECHNICIEN" && (
+          <div className="space-y-1">
+            <label
+              htmlFor="personnel-matricule"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Matricule
+            </label>
             <input
-              type="text"
-              placeholder="Spécialité"
-              value={specialite}
-              onChange={(e) => setSpecialite(e.target.value)}
+              id="personnel-matricule"
+              type="number"
+              placeholder="Matricule"
+              value={matricule}
+              disabled={Boolean(editing)}
+              onChange={(e) => setMatricule(e.target.value)}
               required
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm disabled:opacity-60"
             />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="personnel-nom"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Nom
+            </label>
+            <input
+              id="personnel-nom"
+              type="text"
+              placeholder="Nom"
+              value={nom}
+              onChange={(e) => setNom(e.target.value)}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="personnel-prenom"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Prénom
+            </label>
+            <input
+              id="personnel-prenom"
+              type="text"
+              placeholder="Prénom"
+              value={prenom}
+              onChange={(e) => setPrenom(e.target.value)}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label
+              htmlFor="personnel-tel"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              Téléphone (+216 XX XXX XXX)
+            </label>
+            <input
+              id="personnel-tel"
+              type="text"
+              value={tel}
+              onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
+              required
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+            />
+          </div>
+          {tab === "TECHNICIEN" && (
+            <div className="space-y-1">
+              <label
+                htmlFor="personnel-specialite"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Spécialité
+              </label>
+              <input
+                id="personnel-specialite"
+                type="text"
+                placeholder="Spécialité"
+                value={specialite}
+                onChange={(e) => setSpecialite(e.target.value)}
+                required
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+              />
+            </div>
           )}
-          <input
-            type="text"
-            placeholder={
-              editing
-                ? "Nouveau mot de passe (laisser vide = inchangé)"
-                : "Mot de passe temporaire"
-            }
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required={!editing}
-            className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-          />
+          <div className="space-y-1">
+            <label
+              htmlFor="personnel-password"
+              className="block text-xs font-semibold text-[#14232B]"
+            >
+              {editing ? "Nouveau mot de passe (optionnel)" : "Mot de passe temporaire"}
+            </label>
+            <input
+              id="personnel-password"
+              type="text"
+              placeholder={
+                editing
+                  ? "Nouveau mot de passe (laisser vide = inchangé)"
+                  : "Mot de passe temporaire"
+              }
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required={!editing}
+              className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+            />
+          </div>
           <div className="flex gap-2">
             <button
               type="submit"

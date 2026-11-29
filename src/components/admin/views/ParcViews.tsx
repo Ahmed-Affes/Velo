@@ -274,51 +274,87 @@ export function StationsView({
               Fermer
             </button>
           </div>
-          <div className="grid gap-4 md:grid-cols-4">
-            <input
-              type="text"
-              placeholder="Nom de la station"
-              value={nom}
-              onChange={(e) => setNom(e.target.value)}
-              required
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Adresse complète"
-              value={adresse}
-              onChange={(e) => setAdresse(e.target.value)}
-              required
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-            />
-            <input
-              type="number"
-              min={1}
-              value={capacite}
-              onChange={(e) => setCapacite(Number(e.target.value))}
-              required
-              className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-            />
-            <div className="flex gap-2">
-              <select
-                value={idEntrepot}
-                onChange={(e) => setIdEntrepot(Number(e.target.value))}
-                className="flex-1 rounded border border-[#14232B] bg-[#F6F1E7] px-2 py-2 text-sm"
+          <div className="grid items-end gap-4 md:grid-cols-4">
+            <div className="space-y-1">
+              <label
+                htmlFor="station-nom"
+                className="block text-xs font-semibold text-[#14232B]"
               >
-                <option value={0}>Aucun entrepôt</option>
-                {entrepots.map((e) => (
-                  <option key={e.id_entrepot} value={e.id_entrepot}>
-                    {e.nom}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setShowNewEntrepot((v) => !v)}
-                className="btn-sfax-outline px-2.5 text-xs"
+                Nom de la station
+              </label>
+              <input
+                id="station-nom"
+                type="text"
+                placeholder="Nom de la station"
+                value={nom}
+                onChange={(e) => setNom(e.target.value)}
+                required
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="station-adresse"
+                className="block text-xs font-semibold text-[#14232B]"
               >
-                + Entrepôt
-              </button>
+                Adresse complète
+              </label>
+              <input
+                id="station-adresse"
+                type="text"
+                placeholder="Adresse complète"
+                value={adresse}
+                onChange={(e) => setAdresse(e.target.value)}
+                required
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="station-capacite"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Capacité (places)
+              </label>
+              <input
+                id="station-capacite"
+                type="number"
+                min={1}
+                value={capacite}
+                onChange={(e) => setCapacite(Number(e.target.value))}
+                required
+                className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+              />
+            </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="station-entrepot"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Entrepôt
+              </label>
+              <div className="flex gap-2">
+                <select
+                  id="station-entrepot"
+                  value={idEntrepot}
+                  onChange={(e) => setIdEntrepot(Number(e.target.value))}
+                  className="flex-1 rounded border border-[#14232B] bg-[#F6F1E7] px-2 py-2 text-sm"
+                >
+                  <option value={0}>Aucun entrepôt</option>
+                  {entrepots.map((e) => (
+                    <option key={e.id_entrepot} value={e.id_entrepot}>
+                      {e.nom}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowNewEntrepot((v) => !v)}
+                  className="btn-sfax-outline px-2.5 text-xs"
+                >
+                  + Entrepôt
+                </button>
+              </div>
             </div>
           </div>
 
@@ -344,21 +380,39 @@ export function StationsView({
           )}
 
           {showNewEntrepot && (
-            <div className="flex flex-wrap gap-2 rounded border border-[#0E5A6B] bg-[#F6F1E7] p-3">
-              <input
-                type="text"
-                placeholder="Nom entrepôt"
-                value={newEntNom}
-                onChange={(e) => setNewEntNom(e.target.value)}
-                className="rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
-              />
-              <input
-                type="text"
-                placeholder="Adresse entrepôt"
-                value={newEntAdr}
-                onChange={(e) => setNewEntAdr(e.target.value)}
-                className="flex-1 rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
-              />
+            <div className="flex flex-wrap items-end gap-2 rounded border border-[#0E5A6B] bg-[#F6F1E7] p-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="station-new-ent-nom"
+                  className="block text-xs font-semibold text-[#14232B]"
+                >
+                  Nom de l&apos;entrepôt
+                </label>
+                <input
+                  id="station-new-ent-nom"
+                  type="text"
+                  placeholder="Nom entrepôt"
+                  value={newEntNom}
+                  onChange={(e) => setNewEntNom(e.target.value)}
+                  className="rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
+                />
+              </div>
+              <div className="flex-1 space-y-1">
+                <label
+                  htmlFor="station-new-ent-adr"
+                  className="block text-xs font-semibold text-[#14232B]"
+                >
+                  Adresse de l&apos;entrepôt
+                </label>
+                <input
+                  id="station-new-ent-adr"
+                  type="text"
+                  placeholder="Adresse entrepôt"
+                  value={newEntAdr}
+                  onChange={(e) => setNewEntAdr(e.target.value)}
+                  className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
+                />
+              </div>
               <button
                 type="button"
                 onClick={handleAddEntrepot}
@@ -1537,29 +1591,56 @@ export function AcquerirVeloView({
               </select>
 
               {showNewFourn && (
-                <div className="space-y-2 rounded border border-[#0E5A6B] bg-[#F6F1E7] p-3">
-                  <input
-                    type="text"
-                    placeholder="Nom fournisseur"
-                    value={newFNom}
-                    onChange={(e) => setNewFNom(e.target.value)}
-                    className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Adresse"
-                    value={newFAdr}
-                    onChange={(e) => setNewFAdr(e.target.value)}
-                    className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
-                  />
-                  <input
-                    type="text"
-                    value={newFTel}
-                    onChange={(e) =>
-                      setNewFTel(formatTunisianPhoneInput(e.target.value))
-                    }
-                    className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 font-mono-sfax text-sm"
-                  />
+                <div className="space-y-3 rounded border border-[#0E5A6B] bg-[#F6F1E7] p-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="acq-new-fourn-nom"
+                      className="block text-xs font-semibold text-[#14232B]"
+                    >
+                      Nom du fournisseur
+                    </label>
+                    <input
+                      id="acq-new-fourn-nom"
+                      type="text"
+                      placeholder="Nom fournisseur"
+                      value={newFNom}
+                      onChange={(e) => setNewFNom(e.target.value)}
+                      className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="acq-new-fourn-adr"
+                      className="block text-xs font-semibold text-[#14232B]"
+                    >
+                      Adresse
+                    </label>
+                    <input
+                      id="acq-new-fourn-adr"
+                      type="text"
+                      placeholder="Adresse"
+                      value={newFAdr}
+                      onChange={(e) => setNewFAdr(e.target.value)}
+                      className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="acq-new-fourn-tel"
+                      className="block text-xs font-semibold text-[#14232B]"
+                    >
+                      Téléphone (+216 XX XXX XXX)
+                    </label>
+                    <input
+                      id="acq-new-fourn-tel"
+                      type="text"
+                      value={newFTel}
+                      onChange={(e) =>
+                        setNewFTel(formatTunisianPhoneInput(e.target.value))
+                      }
+                      className="w-full rounded border border-[#14232B] bg-white px-2.5 py-1.5 font-mono-sfax text-sm"
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={async () => {
@@ -1783,31 +1864,58 @@ export function FournisseursView({
           setTel("+216 ");
           await onRefresh();
         }}
-        className="card-sfax grid gap-3 p-4 md:grid-cols-4"
+        className="card-sfax grid items-end gap-3 p-4 md:grid-cols-4"
       >
-        <input
-          type="text"
-          placeholder="Nom fournisseur"
-          value={nom}
-          onChange={(e) => setNom(e.target.value)}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          placeholder="Adresse"
-          value={adresse}
-          onChange={(e) => setAdresse(e.target.value)}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
-        />
-        <input
-          type="text"
-          value={tel}
-          onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
-          required
-          className="rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
-        />
+        <div className="space-y-1">
+          <label
+            htmlFor="fournisseur-nom"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Nom du fournisseur
+          </label>
+          <input
+            id="fournisseur-nom"
+            type="text"
+            placeholder="Nom fournisseur"
+            value={nom}
+            onChange={(e) => setNom(e.target.value)}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="fournisseur-adresse"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Adresse
+          </label>
+          <input
+            id="fournisseur-adresse"
+            type="text"
+            placeholder="Adresse"
+            value={adresse}
+            onChange={(e) => setAdresse(e.target.value)}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 text-sm"
+          />
+        </div>
+        <div className="space-y-1">
+          <label
+            htmlFor="fournisseur-tel"
+            className="block text-xs font-semibold text-[#14232B]"
+          >
+            Téléphone (+216 XX XXX XXX)
+          </label>
+          <input
+            id="fournisseur-tel"
+            type="text"
+            value={tel}
+            onChange={(e) => setTel(formatTunisianPhoneInput(e.target.value))}
+            required
+            className="w-full rounded border border-[#14232B] bg-[#F6F1E7] px-3 py-2 font-mono-sfax text-sm"
+          />
+        </div>
         <div className="flex gap-2">
           <button
             type="submit"
@@ -1995,16 +2103,25 @@ export function TypesEntrepotsView({
               setLibelle("");
               await onRefresh();
             }}
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-end gap-2"
           >
-            <input
-              type="text"
-              placeholder="Libellé du type (ex. Cargo)"
-              value={libelle}
-              onChange={(e) => setLibelle(e.target.value)}
-              required
-              className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
-            />
+            <div className="space-y-1">
+              <label
+                htmlFor="type-velo-libelle"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Libellé du type
+              </label>
+              <input
+                id="type-velo-libelle"
+                type="text"
+                placeholder="Libellé du type (ex. Cargo)"
+                value={libelle}
+                onChange={(e) => setLibelle(e.target.value)}
+                required
+                className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
+              />
+            </div>
             <button type="submit" className="btn-sfax-primary px-4 py-2 text-sm">
               {editingType ? "Enregistrer" : "Ajouter"}
             </button>
@@ -2094,24 +2211,42 @@ export function TypesEntrepotsView({
               setEntAdr("");
               await onRefresh();
             }}
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap items-end gap-2"
           >
-            <input
-              type="text"
-              placeholder="Nom entrepôt"
-              value={entNom}
-              onChange={(e) => setEntNom(e.target.value)}
-              required
-              className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Adresse"
-              value={entAdr}
-              onChange={(e) => setEntAdr(e.target.value)}
-              required
-              className="flex-1 rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
-            />
+            <div className="space-y-1">
+              <label
+                htmlFor="entrepot-nom"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Nom de l&apos;entrepôt
+              </label>
+              <input
+                id="entrepot-nom"
+                type="text"
+                placeholder="Nom entrepôt"
+                value={entNom}
+                onChange={(e) => setEntNom(e.target.value)}
+                required
+                className="rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex-1 space-y-1">
+              <label
+                htmlFor="entrepot-adresse"
+                className="block text-xs font-semibold text-[#14232B]"
+              >
+                Adresse de l&apos;entrepôt
+              </label>
+              <input
+                id="entrepot-adresse"
+                type="text"
+                placeholder="Adresse"
+                value={entAdr}
+                onChange={(e) => setEntAdr(e.target.value)}
+                required
+                className="w-full rounded border border-[#14232B] bg-[#FFFDF8] px-3 py-2 text-sm"
+              />
+            </div>
             <button type="submit" className="btn-sfax-primary px-4 py-2 text-sm">
               {editingEnt ? "Enregistrer" : "Ajouter"}
             </button>
