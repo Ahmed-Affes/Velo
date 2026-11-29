@@ -53,7 +53,7 @@ VALUES
 -- 3. STATIONS (nb_velos_actuel est maintenu automatiquement par le trigger sur velos)
 INSERT INTO stations (nom, adresse, capacite, id_entrepot, latitude, longitude, map_x, map_y, borne_hors_service, lecteur_en_panne)
 VALUES
-  ('Bab Diwan – Médina', 'Place Bab Diwan, Médina de Sfax', 12, 1, 34.7362, 10.7614, 48, 56, FALSE, FALSE),
+  ('Bab Diwan – Médina', 'Place Bab Diwan, Médina de Sfax', 6, 1, 34.7362, 10.7614, 48, 56, FALSE, FALSE),
   ('Port de Sfax', 'Avenue Habib Maazoun, Port de Sfax', 12, 2, 34.7318, 10.7675, 62, 68, FALSE, FALSE),
   ('Gare SNCFT', 'Place de la Gare, Centre-Ville Sfax', 14, 1, 34.7385, 10.7582, 42, 48, FALSE, FALSE),
   ('Technopôle de Sfax', 'Route de Tunis Km 10, Sakiet Ezzit', 16, 1, 34.8124, 10.7540, 52, 22, FALSE, FALSE),
@@ -87,7 +87,9 @@ VALUES
   ('VSF-000004', 'Terracotta', '#C8553D', CURRENT_DATE - 60, 'DISPONIBLE', NULL, NULL, NULL, 2, 2, 3, 1, NULL),
   ('VSF-000005', 'Encre', '#14232B', CURRENT_DATE - 50, 'DISPONIBLE', NULL, NULL, NULL, 1, 1, 4, 1, NULL),
   ('VSF-000006', 'Brume', '#9DB8BF', CURRENT_DATE - 45, 'DISPONIBLE', NULL, NULL, NULL, 3, 2, 4, 2, NULL),
-  ('VSF-000007', 'Bleu Mer', '#0E5A6B', CURRENT_DATE - 40, 'DISPONIBLE', NULL, NULL, NULL, 1, 1, 5, 1, NULL),
+  ('VSF-000007', 'Bleu Mer', '#0E5A6B', CURRENT_DATE - 40, 'DISPONIBLE', NULL, NULL, NULL, 1, 1, 1, 3, NULL),
+  ('VSF-000014', 'Safran', '#F0A42B', CURRENT_DATE - 38, 'DISPONIBLE', NULL, NULL, NULL, 1, 1, 1, 4, NULL),
+  ('VSF-000015', 'Olive', '#5E7B3A', CURRENT_DATE - 36, 'DISPONIBLE', NULL, NULL, NULL, 2, 2, 1, 5, NULL),
   ('VSF-000008', 'Safran', '#F0A42B', CURRENT_DATE - 35, 'LOUE', NULL, NULL, NULL, 1, 1, NULL, NULL, NULL),
   ('VSF-000009', 'Olive', '#5E7B3A', CURRENT_DATE - 30, 'LOUE', NULL, NULL, NULL, 2, 2, NULL, NULL, NULL),
   ('VSF-000010', 'Terracotta', '#C8553D', CURRENT_DATE - 25, 'EN_PANNE', NULL, NULL, NULL, 1, 1, 2, 2, NULL),
