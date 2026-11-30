@@ -1,0 +1,202 @@
+[
+  {
+    "filename": "01_public_01_accueil.png",
+    "label": "Page d'accueil / Hub VéloSf (/)",
+    "url": "http://localhost:3000/"
+  },
+  {
+    "filename": "01_public_02_login.png",
+    "label": "Connexion du personnel (/login)",
+    "url": "http://localhost:3000/login"
+  },
+  {
+    "filename": "01_public_03_borne_k1_accueil.png",
+    "label": "Borne de station — Accueil K1 (/borne)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "02_responsable_R01_tableau_de_bord.png",
+    "label": "R1 — Tableau de bord (/admin?tab=R1)",
+    "url": "http://localhost:3000/admin"
+  },
+  {
+    "filename": "02_responsable_R12_mouvements.png",
+    "label": "R12 — Mouvements et équilibre du réseau (/admin?tab=R12)",
+    "url": "http://localhost:3000/admin?tab=R12"
+  },
+  {
+    "filename": "02_responsable_R02_stations.png",
+    "label": "R2 — Gestion des stations (/admin?tab=R2)",
+    "url": "http://localhost:3000/admin?tab=R2"
+  },
+  {
+    "filename": "02_responsable_R03_parc_velos.png",
+    "label": "R3 — Parc de vélos (/admin?tab=R3)",
+    "url": "http://localhost:3000/admin?tab=R3"
+  },
+  {
+    "filename": "02_responsable_R04_fiche_velo.png",
+    "label": "R4 — Fiche détaillée d'un vélo (/admin?tab=R4)",
+    "url": "http://localhost:3000/admin?tab=R4"
+  },
+  {
+    "filename": "02_responsable_R05_acquerir_velo.png",
+    "label": "R5 — Acquérir un vélo (/admin?tab=R5)",
+    "url": "http://localhost:3000/admin?tab=R5"
+  },
+  {
+    "filename": "02_responsable_R06_fournisseurs.png",
+    "label": "R6 — Fournisseurs (/admin?tab=R6)",
+    "url": "http://localhost:3000/admin?tab=R6"
+  },
+  {
+    "filename": "02_responsable_R07a_types_velo.png",
+    "label": "R7 — Types de vélo (/admin?tab=R7)",
+    "url": "http://localhost:3000/admin?tab=R7"
+  },
+  {
+    "filename": "02_responsable_R07b_entrepots.png",
+    "label": "R7 — Entrepôts (/admin?tab=R7)",
+    "url": "http://localhost:3000/admin?tab=R7"
+  },
+  {
+    "filename": "02_responsable_R09a_reclamations_non_traitees.png",
+    "label": "R9 — Réclamations non traitées (/admin?tab=R9)",
+    "url": "http://localhost:3000/admin?tab=R9"
+  },
+  {
+    "filename": "02_responsable_R09b_reclamations_traitees.png",
+    "label": "R9 — Réclamations traitées (/admin?tab=R9)",
+    "url": "http://localhost:3000/admin?tab=R9"
+  },
+  {
+    "filename": "02_responsable_R10_planifier_reparation.png",
+    "label": "R10 — Planifier une réparation (/admin?tab=R10)",
+    "url": "http://localhost:3000/admin?tab=R10"
+  },
+  {
+    "filename": "02_responsable_R11_reparations.png",
+    "label": "R11 — Suivi des réparations (/admin?tab=R11)",
+    "url": "http://localhost:3000/admin?tab=R11"
+  },
+  {
+    "filename": "02_responsable_R13_itineraires.png",
+    "label": "R13 — Création d'itinéraire et simulation (/admin?tab=R13)",
+    "url": "http://localhost:3000/admin?tab=R13"
+  },
+  {
+    "filename": "02_responsable_R14a_ordres_mission.png",
+    "label": "R14 — Ordres de mission (/admin?tab=R14)",
+    "url": "http://localhost:3000/admin?tab=R14"
+  },
+  {
+    "filename": "02_responsable_R14b_ordre_mission_details.png",
+    "label": "R14 — Détails d'un ordre de mission (Modale)",
+    "url": "http://localhost:3000/admin?tab=R14"
+  },
+  {
+    "filename": "02_responsable_R15_camions.png",
+    "label": "R15 — Gestion des camions (/admin?tab=R15)",
+    "url": "http://localhost:3000/admin?tab=R15"
+  },
+  {
+    "filename": "02_responsable_R16a_abonnes.png",
+    "label": "R16 — Abonnés & cartes d'adhésion (/admin?tab=R16)",
+    "url": "http://localhost:3000/admin?tab=R16"
+  },
+  {
+    "filename": "02_responsable_R16b_occasionnels.png",
+    "label": "R16 — Cartes courte durée / Occasionnels (/admin?tab=R16)",
+    "url": "http://localhost:3000/admin?tab=R16"
+  },
+  {
+    "filename": "02_responsable_R17a_locations_en_cours.png",
+    "label": "R17 — Locations en cours (/admin?tab=R17)",
+    "url": "http://localhost:3000/admin?tab=R17"
+  },
+  {
+    "filename": "02_responsable_R17b_location_details.png",
+    "label": "R17 — Détails d'une location (Modale)",
+    "url": "http://localhost:3000/admin?tab=R17"
+  },
+  {
+    "filename": "02_responsable_R17c_locations_historique.png",
+    "label": "R17 — Historique des locations (/admin?tab=R17)",
+    "url": "http://localhost:3000/admin?tab=R17"
+  },
+  {
+    "filename": "02_responsable_R17d_locations_garanties.png",
+    "label": "R17 — Garanties à suivre (/admin?tab=R17)",
+    "url": "http://localhost:3000/admin?tab=R17"
+  },
+  {
+    "filename": "02_responsable_R18a_personnel_techniciens.png",
+    "label": "R18 — Personnel / Techniciens (/admin?tab=R18)",
+    "url": "http://localhost:3000/admin?tab=R18"
+  },
+  {
+    "filename": "02_responsable_R18b_personnel_responsables.png",
+    "label": "R18 — Personnel / Responsables (/admin?tab=R18)",
+    "url": "http://localhost:3000/admin?tab=R18"
+  },
+  {
+    "filename": "03_technicien_T1_aujourdhui.png",
+    "label": "T1 — Vue d'ensemble du jour (/technicien?tab=T1)",
+    "url": "http://localhost:3000/technicien"
+  },
+  {
+    "filename": "03_technicien_T2_controle_journalier.png",
+    "label": "T2 — Contrôle journalier des vélos (/technicien?tab=T2)",
+    "url": "http://localhost:3000/technicien?tab=T2"
+  },
+  {
+    "filename": "03_technicien_T3_mes_missions.png",
+    "label": "T3 — Mes missions de rééquilibrage (/technicien?tab=T3)",
+    "url": "http://localhost:3000/technicien?tab=T3"
+  },
+  {
+    "filename": "03_technicien_T4_mes_reparations.png",
+    "label": "T4 — Mes réparations (/technicien?tab=T4)",
+    "url": "http://localhost:3000/technicien?tab=T4"
+  },
+  {
+    "filename": "04_borne_01_K3_saisie_pin.png",
+    "label": "Borne K3 — Saisie du code secret abonné",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_02_pin1111_K4_location_en_cours.png",
+    "label": "Borne K4 — Abonné avec location en cours (PIN 1111 · VSF-000008)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_03_pin1111_K7_restitution.png",
+    "label": "Borne K7 — Interface de restitution abonné (VSF-000008)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_04_pin2222_K5_velos_disponibles.png",
+    "label": "Borne K5 — Vélos disponibles pour location (PIN 2222)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_05_pin2222_K5_confirmation_velo.png",
+    "label": "Borne K5 — Confirmation du vélo sélectionné (PIN 2222)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_06_pin3333_K3_carte_bloquee.png",
+    "label": "Borne K3 — Alerte carte bloquée (PIN 3333)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_07_K8_location_occasionnelle.png",
+    "label": "Borne K8 — Demande de carte courte durée (Occasionnel)",
+    "url": "http://localhost:3000/borne"
+  },
+  {
+    "filename": "04_borne_08_K11_retour_occasionnel.png",
+    "label": "Borne K11 — Retour occasionnel et remboursement de garantie",
+    "url": "http://localhost:3000/borne"
+  }
+]
